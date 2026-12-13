@@ -19,3 +19,4 @@ services:
         generateValue: true
       - key: ALLOW_DEMO_MODE
         value: "true"
+
