@@ -41,6 +41,7 @@ interface AgentPanelProps {
   activeTab: AgentPanelTab;
   onTabChange: (tab: AgentPanelTab) => void;
   onRefreshAnnotations: () => void;
+  onCloseMobile?: () => void;
 }
 
 function classifySignal(text: string): 'bullish' | 'bearish' | 'neutral' {
@@ -110,6 +111,7 @@ export default function AgentPanel({
   activeTab,
   onTabChange,
   onRefreshAnnotations,
+  onCloseMobile,
 }: AgentPanelProps) {
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -365,7 +367,9 @@ export default function AgentPanel({
                 onClick={() => onTabChange(tab.id)}
                 className={`rounded-md py-1 text-[11px] font-medium transition ${
                   active
-                    ? 'bg-[#635BDB] text-white shadow-xs'
+                    ? isDark
+                      ? 'bg-slate-100 text-slate-900 shadow-xs'
+                      : 'bg-[#111827] text-white shadow-xs'
                     : isDark
                       ? 'text-slate-400 hover:text-slate-200'
                       : 'text-[#6B7280] hover:text-[#111827]'
@@ -376,6 +380,19 @@ export default function AgentPanel({
             );
           })}
         </div>
+        {onCloseMobile && (
+          <button
+            onClick={onCloseMobile}
+            aria-label="Collapse agent sheet"
+            className={`md:hidden rounded border px-2 py-1 text-[11px] font-medium ${
+              isDark
+                ? 'border-slate-700 text-slate-300'
+                : 'border-[#E5E7EB] text-[#6B7280]'
+            }`}
+          >
+            Done
+          </button>
+        )}
       </div>
 
       {/* Scrollable Body */}
@@ -391,7 +408,100 @@ export default function AgentPanel({
           <>
             {analysis ? (
               <>
-                {/* 1. Market Sentiment + Alignment Score */}
+                {/* 1. Top Mark Levels + Support & Resistance Card */}
+                <div className={`rounded-xl border p-2.5 space-y-2 ${cardBg}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <Layers className={`h-3.5 w-3.5 ${mutedText}`} />
+                      <span className="text-xs font-semibold">
+                        Support &amp; Resistance
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={handleRunAgentAnnotate}
+                        disabled={busy}
+                        className={`rounded px-2.5 py-1 text-[11px] font-medium disabled:opacity-40 transition ${
+                          isDark
+                            ? 'bg-slate-100 text-slate-900 hover:bg-white'
+                            : 'bg-[#111827] text-white hover:bg-black'
+                        }`}
+                      >
+                        {busy ? 'Marking...' : 'Mark Levels'}
+                      </button>
+                      <button
+                        onClick={handleClearAnnotations}
+                        disabled={busy || annotations.length === 0}
+                        title="Clear UI-owned annotations"
+                        className={`inline-flex items-center justify-center rounded border p-1 disabled:opacity-40 transition ${
+                          isDark
+                            ? 'border-slate-700 text-slate-400 hover:text-white'
+                            : 'border-[#E5E7EB] text-[#6B7280] hover:text-[#111827]'
+                        }`}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div
+                    className={`grid grid-cols-2 gap-2 divide-x text-[11px] font-mono tabular-nums ${
+                      isDark ? 'divide-slate-800' : 'divide-[#E5E7EB]'
+                    }`}
+                  >
+                    <div className="space-y-1 pr-2">
+                      <button
+                        onClick={() =>
+                          s1 && handleMarkSingleLevel(s1, 'S1', '#16A37A')
+                        }
+                        disabled={!s1 || busy}
+                        className="flex w-full items-center justify-between hover:underline disabled:opacity-50"
+                      >
+                        <span className={mutedText}>S1</span>
+                        <span className="font-semibold text-[#16A37A]">
+                          {fmtPrice(s1)}
+                        </span>
+                      </button>
+                      <button
+                        onClick={() =>
+                          s2 && handleMarkSingleLevel(s2, 'S2', '#16A37A')
+                        }
+                        disabled={!s2 || busy}
+                        className="flex w-full items-center justify-between hover:underline disabled:opacity-50"
+                      >
+                        <span className={mutedText}>S2</span>
+                        <span>{fmtPrice(s2)}</span>
+                      </button>
+                    </div>
+
+                    <div className="space-y-1 pl-2">
+                      <button
+                        onClick={() =>
+                          r1 && handleMarkSingleLevel(r1, 'R1', '#E05260')
+                        }
+                        disabled={!r1 || busy}
+                        className="flex w-full items-center justify-between hover:underline disabled:opacity-50"
+                      >
+                        <span className={mutedText}>R1</span>
+                        <span className="font-semibold text-[#E05260]">
+                          {fmtPrice(r1)}
+                        </span>
+                      </button>
+                      <button
+                        onClick={() =>
+                          r2 && handleMarkSingleLevel(r2, 'R2', '#E05260')
+                        }
+                        disabled={!r2 || busy}
+                        className="flex w-full items-center justify-between hover:underline disabled:opacity-50"
+                      >
+                        <span className={mutedText}>R2</span>
+                        <span>{fmtPrice(r2)}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Market Sentiment + Alignment Score */}
                 <div
                   className={`flex items-center justify-between gap-2 rounded-xl border p-2.5 ${cardBg}`}
                 >
@@ -399,8 +509,8 @@ export default function AgentPanel({
                     <div
                       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${
                         isDark
-                          ? 'border-[#7C74E8]/40 bg-[#7C74E8]/15 text-[#A5B4FC]'
-                          : 'border-[#635BDB]/25 bg-[#635BDB]/10 text-[#635BDB]'
+                          ? 'border-slate-700 bg-slate-800 text-slate-200'
+                          : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#111827]'
                       }`}
                     >
                       <Activity className="h-4 w-4" />
@@ -441,7 +551,7 @@ export default function AgentPanel({
                   </div>
                 </div>
 
-                {/* 2. 3-Column Metrics Row: RSI | EMA 20 | EMA 50 */}
+                {/* 3. 3-Column Metrics Row: RSI | EMA 20 | EMA 50 */}
                 <div className="grid grid-cols-3 gap-1.5">
                   <div className={`rounded-xl border p-2 ${cardBg}`}>
                     <div className={`text-[10px] ${mutedText}`}>RSI (14)</div>
@@ -508,7 +618,7 @@ export default function AgentPanel({
                   </div>
                 </div>
 
-                {/* 3. Observed Signals Card */}
+                {/* 4. Observed Signals Card */}
                 <div className={`rounded-xl border p-2.5 space-y-2 ${cardBg}`}>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5">
@@ -519,7 +629,9 @@ export default function AgentPanel({
                     </div>
                     <button
                       onClick={() => onTabChange('signals')}
-                      className="text-[10px] font-medium text-[#635BDB] hover:underline"
+                      className={`text-[10px] font-medium hover:underline ${
+                        isDark ? 'text-slate-300' : 'text-[#111827]'
+                      }`}
                     >
                       All ({analysis.signals.length})
                     </button>
@@ -550,25 +662,25 @@ export default function AgentPanel({
                   </ul>
                 </div>
 
-                {/* 4. Technical Context Card */}
-                <div
-                  className={`rounded-xl border p-2.5 space-y-2 ${
-                    isDark
-                      ? 'border-[#7C74E8]/30 bg-[#15182c]'
-                      : 'border-[#635BDB]/25 bg-[#635BDB]/[0.04]'
-                  }`}
-                >
+                {/* 5. Technical Context Card */}
+                <div className={`rounded-xl border p-2.5 space-y-2 ${cardBg}`}>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5">
-                      <Zap className="h-3.5 w-3.5 text-[#635BDB]" />
+                      <Zap className={`h-3.5 w-3.5 ${mutedText}`} />
                       <span className="text-xs font-semibold">
                         Technical Context
                       </span>
-                      <span className="rounded bg-[#635BDB]/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-[#635BDB]">
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase ${
+                          isDark
+                            ? 'bg-slate-800 text-slate-300'
+                            : 'bg-[#F8FAFC] text-[#111827] border border-[#E5E7EB]'
+                        }`}
+                      >
                         {dataStatus}
                       </span>
                     </div>
-                    <Sparkles className="h-3.5 w-3.5 text-[#635BDB]" />
+                    <Sparkles className={`h-3.5 w-3.5 ${mutedText}`} />
                   </div>
                   <div className="space-y-1 text-[11px]">
                     <div className="flex items-center justify-between">
@@ -588,81 +700,6 @@ export default function AgentPanel({
                       <span className="font-mono tabular-nums">
                         {fmtPrice(s1)} – {fmtPrice(r1)}
                       </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 5. Support & Resistance Split Card */}
-                <div className={`rounded-xl border p-2.5 space-y-2 ${cardBg}`}>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <Layers className="h-3.5 w-3.5 text-[#635BDB]" />
-                      <span className="text-xs font-semibold">
-                        Support &amp; Resistance
-                      </span>
-                    </div>
-                    <button
-                      onClick={handleRunAgentAnnotate}
-                      disabled={busy}
-                      className="rounded bg-[#635BDB] px-2 py-0.5 text-[10px] font-medium text-white hover:bg-[#534bc9] disabled:opacity-40 transition"
-                    >
-                      {busy ? 'Marking...' : 'Mark Levels'}
-                    </button>
-                  </div>
-
-                  <div
-                    className={`grid grid-cols-2 gap-2 divide-x text-[11px] font-mono tabular-nums ${
-                      isDark ? 'divide-slate-800' : 'divide-[#E5E7EB]'
-                    }`}
-                  >
-                    <div className="space-y-1 pr-2">
-                      <button
-                        onClick={() =>
-                          s1 && handleMarkSingleLevel(s1, 'S1', '#16A37A')
-                        }
-                        disabled={!s1 || busy}
-                        className="flex w-full items-center justify-between hover:underline disabled:opacity-50"
-                      >
-                        <span className={mutedText}>S1</span>
-                        <span className="font-semibold text-[#16A37A]">
-                          {fmtPrice(s1)}
-                        </span>
-                      </button>
-                      <button
-                        onClick={() =>
-                          s2 && handleMarkSingleLevel(s2, 'S2', '#16A37A')
-                        }
-                        disabled={!s2 || busy}
-                        className="flex w-full items-center justify-between hover:underline disabled:opacity-50"
-                      >
-                        <span className={mutedText}>S2</span>
-                        <span>{fmtPrice(s2)}</span>
-                      </button>
-                    </div>
-
-                    <div className="space-y-1 pl-2">
-                      <button
-                        onClick={() =>
-                          r1 && handleMarkSingleLevel(r1, 'R1', '#E05260')
-                        }
-                        disabled={!r1 || busy}
-                        className="flex w-full items-center justify-between hover:underline disabled:opacity-50"
-                      >
-                        <span className={mutedText}>R1</span>
-                        <span className="font-semibold text-[#E05260]">
-                          {fmtPrice(r1)}
-                        </span>
-                      </button>
-                      <button
-                        onClick={() =>
-                          r2 && handleMarkSingleLevel(r2, 'R2', '#E05260')
-                        }
-                        disabled={!r2 || busy}
-                        className="flex w-full items-center justify-between hover:underline disabled:opacity-50"
-                      >
-                        <span className={mutedText}>R2</span>
-                        <span>{fmtPrice(r2)}</span>
-                      </button>
                     </div>
                   </div>
                 </div>
@@ -778,7 +815,11 @@ export default function AgentPanel({
               <button
                 onClick={handleRunAgentAnnotate}
                 disabled={busy || !analysis}
-                className="flex-1 rounded-lg bg-[#635BDB] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#534bc9] disabled:opacity-40 transition"
+                className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-40 transition ${
+                  isDark
+                    ? 'bg-slate-100 text-slate-900 hover:bg-white'
+                    : 'bg-[#111827] text-white hover:bg-black'
+                }`}
               >
                 {busy ? 'Marking...' : 'Visualize Levels on Chart'}
               </button>
@@ -889,7 +930,13 @@ export default function AgentPanel({
             <div className={`rounded-xl border p-2.5 space-y-2 ${cardBg}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
-                  <span className="rounded bg-[#635BDB] px-1.5 py-0.5 text-[10px] font-mono font-semibold text-white">
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-mono font-semibold ${
+                      isDark
+                        ? 'bg-slate-100 text-slate-900'
+                        : 'bg-[#111827] text-white'
+                    }`}
+                  >
                     GET
                   </span>
                   <span className="text-[11px] font-mono font-medium">
@@ -900,7 +947,9 @@ export default function AgentPanel({
                   href="/api/agent/openapi.json"
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] text-[#635BDB] hover:underline"
+                  className={`inline-flex items-center gap-1 text-[11px] hover:underline ${
+                    isDark ? 'text-slate-300' : 'text-[#111827]'
+                  }`}
                 >
                   OpenAPI <ExternalLink className="h-3 w-3" />
                 </a>
@@ -910,7 +959,7 @@ export default function AgentPanel({
                 <span className={mutedText}>Status: {dataStatus.toUpperCase()}</span>
                 <button
                   onClick={handleCopyCurl}
-                  className="inline-flex items-center gap-1 font-medium hover:text-[#635BDB]"
+                  className="inline-flex items-center gap-1 font-medium hover:underline"
                 >
                   {copied ? (
                     <>

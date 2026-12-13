@@ -215,8 +215,8 @@ export default function TradingChart({
           className={`rounded border px-2 py-0.5 text-[11px] transition ${
             showVolumeProfile
               ? isDark
-                ? 'border-[#7C74E8]/50 bg-[#7C74E8]/15 text-[#A5B4FC] font-medium'
-                : 'border-[#635BDB]/40 bg-[#635BDB]/10 text-[#635BDB] font-medium'
+                ? 'border-slate-600 bg-slate-800 text-white font-medium'
+                : 'border-[#111827]/40 bg-[#111827]/10 text-[#111827] font-medium'
               : isDark
                 ? 'border-slate-800 bg-slate-900/90 text-slate-400 hover:text-slate-200'
                 : 'border-[#E5E7EB] bg-white/95 text-[#6B7280] hover:text-[#111827]'

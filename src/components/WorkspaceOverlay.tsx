@@ -39,8 +39,8 @@ const KIND_LABELS: Record<
   },
   reconnect: {
     label: 'RECONNECT',
-    lightCls: 'bg-indigo-50 text-[#635BDB] border-indigo-200',
-    darkCls: 'bg-[#7C74E8]/15 text-[#A5B4FC] border-[#7C74E8]/30',
+    lightCls: 'bg-slate-100 text-[#111827] border-slate-300',
+    darkCls: 'bg-slate-800 text-slate-200 border-slate-700',
   },
 };
 
@@ -74,7 +74,7 @@ export default function WorkspaceOverlay({
           }`}
         >
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[#635BDB]" />
+            <ShieldCheck className="h-4 w-4" />
             <h2 className="text-sm font-semibold">
               {view === 'integrity'
                 ? 'Data Integrity Monitor'

@@ -41,8 +41,8 @@ export default function ReplayBar({
         <span
           className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
             isDark
-              ? 'bg-[#7C74E8]/20 text-[#A5B4FC]'
-              : 'bg-[#635BDB]/10 text-[#635BDB]'
+              ? 'bg-slate-800 text-slate-200'
+              : 'bg-[#111827]/10 text-[#111827]'
           }`}
         >
           <History className="h-3 w-3" />
@@ -52,7 +52,11 @@ export default function ReplayBar({
         <button
           onClick={onTogglePlay}
           title={playing ? 'Pause replay' : 'Play replay'}
-          className="inline-flex items-center gap-1 rounded bg-[#635BDB] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#534bc9] transition"
+          className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium transition ${
+            isDark
+              ? 'bg-slate-100 text-slate-900 hover:bg-white'
+              : 'bg-[#111827] text-white hover:bg-black'
+          }`}
         >
           {playing ? (
             <>
@@ -91,8 +95,8 @@ export default function ReplayBar({
               className={`rounded px-1.5 py-0.5 text-[10px] font-mono transition ${
                 speed === s
                   ? isDark
-                    ? 'bg-[#7C74E8] text-white font-semibold'
-                    : 'bg-[#635BDB] text-white font-semibold'
+                    ? 'bg-slate-100 text-slate-900 font-semibold'
+                    : 'bg-[#111827] text-white font-semibold'
                   : isDark
                     ? 'text-slate-400 hover:text-white'
                     : 'text-[#6B7280] hover:text-[#111827]'
@@ -112,7 +116,7 @@ export default function ReplayBar({
           value={Math.max(1, replayState.index)}
           onChange={(e) => onSeek(Number(e.target.value))}
           aria-label="Replay timeline scrubber"
-          className="h-1.5 flex-1 cursor-pointer accent-[#635BDB]"
+          className="h-1.5 flex-1 cursor-pointer accent-[#111827]"
         />
         <span
           className={`font-mono text-[11px] tabular-nums shrink-0 ${

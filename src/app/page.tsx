@@ -62,6 +62,7 @@ export default function HomePage() {
   const [sseConnected, setSseConnected] = useState(false);
   const [simLive, setSimLive] = useState(false);
   const [agentOpen, setAgentOpen] = useState(true);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [agentTab, setAgentTab] = useState<AgentPanelTab>('overview');
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
@@ -430,7 +431,7 @@ export default function HomePage() {
         <div className="flex items-center gap-2 min-w-0">
           {/* Symbol Search */}
           <form onSubmit={handleSymbolSubmit} className="relative shrink-0">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B7280]" />
+            <Search className="pointer-events-none absolute left-2 sm:left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B7280]" />
             <input
               ref={searchRef}
               value={searchInput}
@@ -438,17 +439,17 @@ export default function HomePage() {
               placeholder={symbol}
               aria-label="Ticker symbol"
               title="Search ticker symbol (press /)"
-              className={`w-24 sm:w-28 rounded border pl-8 pr-2 py-1 text-xs font-medium focus:outline-none ${
+              className={`w-22 sm:w-28 rounded border pl-7 sm:pl-8 pr-2 py-1 text-xs font-medium focus:outline-none ${
                 isDark
-                  ? 'border-slate-800 bg-[#090d16] text-slate-100 placeholder-slate-400 focus:border-[#7C74E8]'
-                  : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#111827] placeholder-[#6B7280] focus:border-[#635BDB] focus:bg-white'
+                  ? 'border-slate-800 bg-[#090d16] text-slate-100 placeholder-slate-400 focus:border-slate-500'
+                  : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#111827] placeholder-[#6B7280] focus:border-[#111827] focus:bg-white'
               }`}
             />
           </form>
 
           {/* Watchlist Quick Select (Desktop) */}
           <div
-            className={`hidden lg:flex items-center border-l pl-2 gap-0.5 ${
+            className={`hidden lg:flex items-center border-l pl-2 gap-0.5 shrink-0 ${
               isDark ? 'border-slate-800' : 'border-[#E5E7EB]'
             }`}
           >
@@ -457,9 +458,11 @@ export default function HomePage() {
                 key={s}
                 onClick={() => setSymbol(s)}
                 title={`Switch symbol to ${s}`}
-                className={`rounded px-2 py-1 text-xs font-medium transition ${
+                className={`whitespace-nowrap shrink-0 rounded px-2 py-1 text-xs font-medium transition ${
                   symbol === s
-                    ? 'bg-[#635BDB] text-white'
+                    ? isDark
+                      ? 'bg-slate-100 text-[#090d16]'
+                      : 'bg-[#111827] text-white'
                     : isDark
                       ? 'text-slate-400 hover:bg-slate-800 hover:text-slate-100'
                       : 'text-[#6B7280] hover:bg-[#F8FAFC] hover:text-[#111827]'
@@ -481,11 +484,11 @@ export default function HomePage() {
                 key={intv}
                 onClick={() => setIntervalValue(intv)}
                 title={`Timeframe ${intv} (shortcut ${idx + 1})`}
-                className={`rounded px-2 py-1 text-[11px] font-mono transition ${
+                className={`whitespace-nowrap shrink-0 rounded px-2 py-1 text-[11px] font-mono transition ${
                   interval === intv
                     ? isDark
-                      ? 'bg-[#7C74E8]/20 text-[#A5B4FC] font-semibold'
-                      : 'bg-[#635BDB]/10 text-[#635BDB] font-semibold'
+                      ? 'bg-slate-800 text-white font-semibold'
+                      : 'bg-[#111827]/10 text-[#111827] font-semibold'
                     : isDark
                       ? 'text-slate-400 hover:text-slate-100'
                       : 'text-[#6B7280] hover:text-[#111827]'
@@ -495,73 +498,46 @@ export default function HomePage() {
               </button>
             ))}
           </div>
-
-          {/* Indicators (Desktop inline) */}
-          <div
-            className={`hidden xl:flex items-center border-l pl-2 gap-0.5 ${
-              isDark ? 'border-slate-800' : 'border-[#E5E7EB]'
-            }`}
-          >
-            {INDICATOR_OPTIONS.map((ind) => {
-              const active = activeIndicators.has(ind.id);
-              return (
-                <button
-                  key={ind.id}
-                  onClick={() => toggleIndicator(ind.id)}
-                  title={`Toggle ${ind.label}`}
-                  className={`rounded px-2 py-1 text-[11px] font-medium transition ${
-                    active
-                      ? isDark
-                        ? 'bg-slate-800 text-white font-semibold'
-                        : 'bg-[#F8FAFC] text-[#111827] font-semibold border border-[#E5E7EB]'
-                      : isDark
-                        ? 'text-slate-500 hover:text-slate-200'
-                        : 'text-[#6B7280] hover:text-[#111827]'
-                  }`}
-                >
-                  {ind.label}
-                </button>
-              );
-            })}
-          </div>
         </div>
 
         {/* Right Controls & Contextual Navigation */}
         <div className="flex items-center gap-1.5 shrink-0">
           {/* Lightweight Contextual Nav */}
           <nav
-            className={`hidden sm:flex items-center gap-0.5 border-r pr-2 mr-0.5 ${
+            className={`hidden sm:flex items-center gap-1 border-r pr-2 mr-0.5 shrink-0 ${
               isDark ? 'border-slate-800' : 'border-[#E5E7EB]'
             }`}
           >
             <button
               onClick={() => setOverlayView(null)}
               title="Main Chart Workspace"
-              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
+              className={`whitespace-nowrap shrink-0 inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
                 overlayView === null && !replayState.active
                   ? isDark
                     ? 'bg-slate-800 text-white'
-                    : 'bg-[#F8FAFC] text-[#111827]'
+                    : 'bg-[#F8FAFC] text-[#111827] border border-[#E5E7EB]'
                   : isDark
                     ? 'text-slate-400 hover:text-white'
                     : 'text-[#6B7280] hover:text-[#111827]'
               }`}
             >
-              <Activity className="h-3.5 w-3.5" />
+              <Activity className="h-3.5 w-3.5 shrink-0" />
               Chart
             </button>
             <button
               onClick={toggleReplayMode}
               title="Event Replay / Time Travel"
-              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
+              className={`whitespace-nowrap shrink-0 inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
                 replayState.active
-                  ? 'bg-[#635BDB] text-white'
+                  ? isDark
+                    ? 'bg-slate-100 text-[#090d16]'
+                    : 'bg-[#111827] text-white'
                   : isDark
                     ? 'text-slate-400 hover:text-white'
                     : 'text-[#6B7280] hover:text-[#111827]'
               }`}
             >
-              <History className="h-3.5 w-3.5" />
+              <History className="h-3.5 w-3.5 shrink-0" />
               Replay
             </button>
             <button
@@ -569,72 +545,28 @@ export default function HomePage() {
                 setOverlayView((v) => (v === 'integrity' ? null : 'integrity'))
               }
               title="Data Integrity Monitor"
-              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
+              className={`whitespace-nowrap shrink-0 inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
                 overlayView === 'integrity'
-                  ? 'bg-[#635BDB] text-white'
+                  ? isDark
+                    ? 'bg-slate-100 text-[#090d16]'
+                    : 'bg-[#111827] text-white'
                   : isDark
                     ? 'text-slate-400 hover:text-white'
                     : 'text-[#6B7280] hover:text-[#111827]'
               }`}
             >
-              <ShieldCheck className="h-3.5 w-3.5" />
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
               Integrity
               {anomalyTotal > 0 && (
-                <span className="rounded-full bg-amber-500/20 px-1 text-[10px] font-mono text-amber-600">
+                <span className="rounded-full bg-amber-500/20 px-1.5 text-[10px] font-mono text-amber-600">
                   {anomalyTotal}
                 </span>
               )}
             </button>
-            <button
-              onClick={() => {
-                setAgentOpen(true);
-                setAgentTab('api');
-                setOverlayView(null);
-              }}
-              title="Open Agent API Tab"
-              className={`hidden 2xl:inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
-                isDark
-                  ? 'text-slate-400 hover:text-white'
-                  : 'text-[#6B7280] hover:text-[#111827]'
-              }`}
-            >
-              API
-            </button>
-            <button
-              onClick={() =>
-                setOverlayView((v) =>
-                  v === 'architecture' ? null : 'architecture'
-                )
-              }
-              title="Portable Architecture Overview"
-              className={`hidden 2xl:inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
-                overlayView === 'architecture'
-                  ? 'bg-[#635BDB] text-white'
-                  : isDark
-                    ? 'text-slate-400 hover:text-white'
-                    : 'text-[#6B7280] hover:text-[#111827]'
-              }`}
-            >
-              <Layers className="h-3.5 w-3.5" />
-              Arch
-            </button>
-            <a
-              href="/vanilla.html"
-              target="_blank"
-              rel="noreferrer"
-              title="Open Framework-Free Vanilla JS Embed Demo"
-              className={`hidden 2xl:inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
-                isDark
-                  ? 'text-slate-400 hover:text-white'
-                  : 'text-[#6B7280] hover:text-[#111827]'
-              }`}
-            >
-              Demo <ExternalLink className="h-3 w-3" />
-            </a>
           </nav>
 
           {isDemoActive && (
-            <span className="hidden md:inline-flex rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase text-amber-800">
+            <span className="hidden md:inline-flex whitespace-nowrap shrink-0 rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase text-amber-800">
               Demo
             </span>
           )}
@@ -642,7 +574,7 @@ export default function HomePage() {
           <button
             onClick={() => setSimLive((v) => !v)}
             title="Toggle simulated ticks when markets are closed"
-            className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs transition ${
+            className={`whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs transition ${
               simLive
                 ? 'border-amber-300 bg-amber-50 text-amber-900'
                 : isDark
@@ -651,7 +583,7 @@ export default function HomePage() {
             }`}
           >
             <span
-              className={`h-1.5 w-1.5 rounded-full ${
+              className={`h-1.5 w-1.5 rounded-full shrink-0 ${
                 simLive
                   ? 'bg-amber-500'
                   : sseConnected
@@ -667,7 +599,7 @@ export default function HomePage() {
             onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
             title={`Switch to ${isDark ? 'light' : 'dark'} mode`}
             aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`}
-            className={`inline-flex items-center justify-center rounded border p-1.5 transition ${
+            className={`shrink-0 inline-flex items-center justify-center rounded border p-1.5 transition ${
               isDark
                 ? 'border-slate-800 bg-[#090d16] text-slate-300 hover:bg-slate-800 hover:text-white'
                 : 'border-[#E5E7EB] bg-white text-[#6B7280] hover:bg-[#F8FAFC] hover:text-[#111827]'
@@ -680,23 +612,47 @@ export default function HomePage() {
             )}
           </button>
 
+          {/* Desktop Agent Panel Toggle */}
           <button
             onClick={() => setAgentOpen((v) => !v)}
             title="Toggle Agent Inspector Panel (shortcut A)"
-            className={`inline-flex items-center gap-1 rounded border px-2 sm:px-2.5 py-1 text-xs font-medium transition ${
+            className={`hidden md:inline-flex whitespace-nowrap shrink-0 items-center gap-1 rounded border px-2.5 py-1 text-xs font-medium transition ${
               agentOpen
-                ? 'border-[#635BDB] bg-[#635BDB] text-white'
+                ? isDark
+                  ? 'border-slate-200 bg-slate-100 text-[#090d16]'
+                  : 'border-[#111827] bg-[#111827] text-white'
                 : isDark
                   ? 'border-slate-800 bg-[#090d16] text-slate-300 hover:bg-slate-800'
                   : 'border-[#E5E7EB] bg-white text-[#111827] hover:bg-[#F8FAFC]'
             }`}
           >
-            <span className="hidden sm:inline">Agent API</span>
-            <span className="sm:hidden">Agent</span>
+            <span>Agent API</span>
             {agentOpen ? (
-              <PanelRightClose className="h-3.5 w-3.5" />
+              <PanelRightClose className="h-3.5 w-3.5 shrink-0" />
             ) : (
-              <PanelRightOpen className="h-3.5 w-3.5" />
+              <PanelRightOpen className="h-3.5 w-3.5 shrink-0" />
+            )}
+          </button>
+
+          {/* Mobile Agent Bottom Sheet Toggle */}
+          <button
+            onClick={() => setMobileSheetOpen((v) => !v)}
+            title="Toggle Agent Bottom Sheet"
+            className={`md:hidden whitespace-nowrap shrink-0 inline-flex items-center gap-1 rounded border px-2 py-1 text-xs font-medium transition ${
+              mobileSheetOpen
+                ? isDark
+                  ? 'border-slate-200 bg-slate-100 text-[#090d16]'
+                  : 'border-[#111827] bg-[#111827] text-white'
+                : isDark
+                  ? 'border-slate-800 bg-[#090d16] text-slate-300'
+                  : 'border-[#E5E7EB] bg-white text-[#111827]'
+            }`}
+          >
+            <span>Agent</span>
+            {mobileSheetOpen ? (
+              <PanelRightClose className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <PanelRightOpen className="h-3.5 w-3.5 shrink-0" />
             )}
           </button>
         </div>
@@ -716,7 +672,9 @@ export default function HomePage() {
             onClick={() => setSymbol(s)}
             className={`rounded px-2 py-0.5 text-[11px] font-medium shrink-0 transition ${
               symbol === s
-                ? 'bg-[#635BDB] text-white'
+                ? isDark
+                  ? 'bg-slate-100 text-[#090d16]'
+                  : 'bg-[#111827] text-white'
                 : isDark
                   ? 'text-slate-400'
                   : 'text-[#6B7280]'
@@ -737,8 +695,8 @@ export default function HomePage() {
             className={`rounded px-1.5 py-0.5 text-[11px] font-mono shrink-0 transition ${
               interval === intv
                 ? isDark
-                  ? 'bg-[#7C74E8]/20 text-[#A5B4FC] font-semibold'
-                  : 'bg-[#635BDB]/10 text-[#635BDB] font-semibold'
+                  ? 'bg-slate-800 text-white font-semibold'
+                  : 'bg-[#111827]/10 text-[#111827] font-semibold'
                 : isDark
                   ? 'text-slate-400'
                   : 'text-[#6B7280]'
@@ -749,26 +707,34 @@ export default function HomePage() {
         ))}
       </div>
 
-      {/* Compact Responsive Indicator + Replay/Integrity Strip for Viewports < xl */}
+      {/* Secondary Toolbar: Indicators + Quick Architecture/API/Demo Links */}
       <div
-        className={`flex xl:hidden h-8 shrink-0 items-center justify-between gap-2 border-b px-2.5 sm:px-3 overflow-x-auto ${
+        className={`flex h-9 shrink-0 items-center justify-between gap-3 border-b px-2.5 sm:px-3 overflow-x-auto ${
           isDark
             ? 'border-slate-800 bg-[#0a0f1a]'
             : 'border-[#E5E7EB] bg-[#F8FAFC]'
         }`}
       >
         <div className="flex items-center gap-1 shrink-0">
+          <span
+            className={`hidden sm:inline text-[10px] font-semibold uppercase tracking-wider mr-1 ${
+              isDark ? 'text-slate-500' : 'text-[#6B7280]'
+            }`}
+          >
+            Indicators
+          </span>
           {INDICATOR_OPTIONS.map((ind) => {
             const active = activeIndicators.has(ind.id);
             return (
               <button
                 key={ind.id}
                 onClick={() => toggleIndicator(ind.id)}
-                className={`rounded px-2 py-0.5 text-[11px] font-medium shrink-0 transition ${
+                title={`Toggle ${ind.label}`}
+                className={`whitespace-nowrap shrink-0 rounded px-2 py-0.5 text-[11px] font-medium transition ${
                   active
                     ? isDark
                       ? 'bg-slate-800 text-white font-semibold border border-slate-700'
-                      : 'bg-white text-[#111827] font-semibold border border-[#E5E7EB]'
+                      : 'bg-white text-[#111827] font-semibold border border-[#111827]/30 shadow-2xs'
                     : isDark
                       ? 'text-slate-400 hover:text-slate-200'
                       : 'text-[#6B7280] hover:text-[#111827]'
@@ -780,27 +746,83 @@ export default function HomePage() {
           })}
         </div>
 
-        <div className="flex sm:hidden items-center gap-1 shrink-0">
-          <button
-            onClick={toggleReplayMode}
-            className={`rounded px-2 py-0.5 text-[11px] font-medium ${
-              replayState.active ? 'bg-[#635BDB] text-white' : 'text-[#6B7280]'
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex sm:hidden items-center gap-1 shrink-0">
+            <button
+              onClick={toggleReplayMode}
+              className={`whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-medium ${
+                replayState.active
+                  ? isDark
+                    ? 'bg-slate-100 text-[#090d16]'
+                    : 'bg-[#111827] text-white'
+                  : 'text-[#6B7280]'
+              }`}
+            >
+              Replay
+            </button>
+            <button
+              onClick={() =>
+                setOverlayView((v) => (v === 'integrity' ? null : 'integrity'))
+              }
+              className={`whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-medium ${
+                overlayView === 'integrity'
+                  ? isDark
+                    ? 'bg-slate-100 text-[#090d16]'
+                    : 'bg-[#111827] text-white'
+                  : 'text-[#6B7280]'
+              }`}
+            >
+              Integrity
+            </button>
+          </div>
+
+          <div
+            className={`hidden md:flex items-center gap-1 text-[11px] ${
+              isDark ? 'text-slate-400' : 'text-[#6B7280]'
             }`}
           >
-            Replay
-          </button>
-          <button
-            onClick={() =>
-              setOverlayView((v) => (v === 'integrity' ? null : 'integrity'))
-            }
-            className={`rounded px-2 py-0.5 text-[11px] font-medium ${
-              overlayView === 'integrity'
-                ? 'bg-[#635BDB] text-white'
-                : 'text-[#6B7280]'
-            }`}
-          >
-            Integrity
-          </button>
+            <button
+              onClick={() => {
+                setAgentOpen(true);
+                setAgentTab('api');
+                setOverlayView(null);
+              }}
+              className={`whitespace-nowrap rounded px-2 py-0.5 transition ${
+                isDark ? 'hover:text-white' : 'hover:text-[#111827]'
+              }`}
+            >
+              API
+            </button>
+            <button
+              onClick={() =>
+                setOverlayView((v) =>
+                  v === 'architecture' ? null : 'architecture'
+                )
+              }
+              className={`whitespace-nowrap inline-flex items-center gap-1 rounded px-2 py-0.5 transition ${
+                overlayView === 'architecture'
+                  ? isDark
+                    ? 'bg-slate-100 text-[#090d16]'
+                    : 'bg-[#111827] text-white'
+                  : isDark
+                    ? 'hover:text-white'
+                    : 'hover:text-[#111827]'
+              }`}
+            >
+              <Layers className="h-3 w-3 shrink-0" />
+              Architecture
+            </button>
+            <a
+              href="/vanilla.html"
+              target="_blank"
+              rel="noreferrer"
+              className={`whitespace-nowrap inline-flex items-center gap-1 rounded px-2 py-0.5 transition ${
+                isDark ? 'hover:text-white' : 'hover:text-[#111827]'
+              }`}
+            >
+              Vanilla Demo <ExternalLink className="h-3 w-3 shrink-0" />
+            </a>
+          </div>
         </div>
       </div>
 
@@ -853,9 +875,30 @@ export default function HomePage() {
           )}
         </div>
 
+        {/* Desktop/Tablet Right Sidebar (md+) */}
         {agentOpen && (
+          <div className="hidden md:block h-full w-72 lg:w-80 shrink-0">
+            <AgentPanel
+              symbol={symbol}
+              interval={interval}
+              dataStatus={isDemoActive ? 'simulated' : dataStatus}
+              analysis={analysis}
+              windowReturns={windowReturns}
+              lastUpdatedAt={telemetry?.lastEventAt ?? null}
+              annotations={annotations}
+              latestTime={latestTime}
+              theme={theme}
+              activeTab={agentTab}
+              onTabChange={setAgentTab}
+              onRefreshAnnotations={refreshAnnotations}
+            />
+          </div>
+        )}
+
+        {/* Mobile Collapsible Bottom Sheet (< md) */}
+        {mobileSheetOpen && (
           <div
-            className={`h-[44%] md:h-full w-full md:w-72 lg:w-80 shrink-0 border-t md:border-t-0 ${
+            className={`md:hidden h-[52%] w-full shrink-0 border-t ${
               isDark ? 'border-slate-800' : 'border-[#E5E7EB]'
             }`}
           >
@@ -872,6 +915,7 @@ export default function HomePage() {
               activeTab={agentTab}
               onTabChange={setAgentTab}
               onRefreshAnnotations={refreshAnnotations}
+              onCloseMobile={() => setMobileSheetOpen(false)}
             />
           </div>
         )}
