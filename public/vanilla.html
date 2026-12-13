@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vanilla JS Embed — Custom Chart Engine</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+        background: #ffffff;
+        color: #18181b;
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 14px;
+        border-bottom: 1px solid #e4e4e7;
+        font-size: 12px;
+      }
+      .controls {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      button,
+      select {
+        border: 1px solid #e4e4e7;
+        background: #ffffff;
+        color: #18181b;
+        padding: 4px 10px;
+        border-radius: 4px;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      button.active {
+        background: #18181b;
+        color: #ffffff;
+        border-color: #18181b;
+      }
+      #chart-container {
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+      }
+      .hint {
+        color: #71717a;
+        font-family: ui-monospace, monospace;
+        font-size: 11px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="controls">
+        <strong>Vanilla JS Embed (Zero Framework)</strong>
+        <select id="symbol-select">
+          <option value="BTC/USD" selected>BTC/USD</option>
+          <option value="AAPL">AAPL</option>
+          <option value="EUR/USD">EUR/USD</option>
+        </select>
+        <select id="interval-select">
+          <option value="1min" selected>1min</option>
+          <option value="5min">5min</option>
+          <option value="15min">15min</option>
+          <option value="1h">1h</option>
+          <option value="1day">1day</option>
+        </select>
+        <button data-ind="ema20" class="active">EMA 20</button>
+        <button data-ind="rsi14" class="active">RSI</button>
+        <button data-ind="macd">MACD</button>
+        <button data-ind="bb20">BB</button>
+        <button id="fit-btn">Fit</button>
+        <button id="destroy-btn">Destroy / Re-init</button>
+      </div>
+      <span class="hint">Shift+Drag: Measure ATR · Scroll/Pinch: Zoom · Drag: Pan</span>
+    </header>
+    <div id="chart-container"></div>
+
+    <script type="module">
+      import { createChart } from '/chart-core.js';
+
+      const container = document.getElementById('chart-container');
+      const symbolSelect = document.getElementById('symbol-select');
+      const intervalSelect = document.getElementById('interval-select');
+      const activeIndicators = new Set(['ema20', 'rsi14']);
+
+      let chart = null;
+      let es = null;
+
+      function mountChart() {
+        if (chart) return;
+        chart = createChart(container, {
+          symbol: symbolSelect.value,
+          interval: intervalSelect.value,
+          showVolumeProfile: true,
+          showGapMarkers: true,
+        });
+        chart.setIndicators(activeIndicators);
+        loadFeed();
+      }
+
+      async function loadFeed() {
+        if (!chart) return;
+        const symbol = symbolSelect.value;
+        const interval = intervalSelect.value;
+
+        if (es) {
+          es.close();
+          es = null;
+        }
+
+        const res = await fetch(
+          `/api/market/history?symbol=${encodeURIComponent(symbol)}&interval=${interval}&outputsize=150`
+        );
+        const data = await res.json();
+        if (Array.isArray(data.candles)) {
+          chart.setHistory(data.candles, interval, { symbol });
+        }
+
+        es = new EventSource(
+          `/api/market/stream?symbol=${encodeURIComponent(symbol)}&interval=${interval}&sim=0`
+        );
+        es.addEventListener('tick', (evt) => {
+          const payload = JSON.parse(evt.data);
+          if (payload?.candle && chart) {
+            chart.pushTick(payload.candle);
+          }
+        });
+      }
+
+      symbolSelect.addEventListener('change', loadFeed);
+      intervalSelect.addEventListener('change', loadFeed);
+
+      document.querySelectorAll('button[data-ind]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-ind');
+          if (activeIndicators.has(id)) {
+            activeIndicators.delete(id);
+            btn.classList.remove('active');
+          } else {
+            activeIndicators.add(id);
+            btn.classList.add('active');
+          }
+          chart?.setIndicators(activeIndicators);
+        });
+      });
+
+      document.getElementById('fit-btn').addEventListener('click', () => {
+        chart?.fitContent();
+      });
+
+      document.getElementById('destroy-btn').addEventListener('click', (e) => {
+        if (chart) {
+          es?.close();
+          es = null;
+          chart.destroy();
+          chart = null;
+          e.target.textContent = 'Re-init Chart';
+        } else {
+          mountChart();
+          e.target.textContent = 'Destroy / Re-init';
+        }
+      });
+
+      mountChart();
+    </script>
+  </body>
+</html>
+
