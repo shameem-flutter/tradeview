@@ -9,6 +9,45 @@ export type ChartIndicatorId =
   | 'rsi14'
   | 'macd';
 
+export type IntegrityEventKind =
+  | 'duplicate'
+  | 'out_of_order'
+  | 'missing_interval'
+  | 'delayed'
+  | 'reconnect';
+
+export interface IntegrityEvent {
+  id: string;
+  kind: IntegrityEventKind;
+  message: string;
+  timestamp: string;
+}
+
+export interface IntegritySummary {
+  duplicates: number;
+  outOfOrder: number;
+  missingIntervals: number;
+  delayed: number;
+  reconnects: number;
+  events: IntegrityEvent[];
+}
+
+export interface ReplayState {
+  active: boolean;
+  index: number;
+  total: number;
+  currentTime: number | null;
+  currentDatetime: string | null;
+}
+
+export interface ChartTelemetry {
+  fps: number;
+  eventsPerSec: number;
+  lastEventAt: string | null;
+  memoryMb: number | null;
+  integrity: IntegritySummary;
+}
+
 export interface ChartCandle {
   time: number;
   datetime: string;
@@ -41,10 +80,12 @@ export interface ChartAnnotation {
 
 export interface ChartTheme {
   background: string;
+  secondaryBg: string;
   grid: string;
   border: string;
   text: string;
   textMuted: string;
+  accent: string;
   upColor: string;
   downColor: string;
   volumeUp: string;
@@ -52,6 +93,9 @@ export interface ChartTheme {
   crosshair: string;
   crosshairLabelBg: string;
   crosshairLabelText: string;
+  tooltipBg: string;
+  tooltipBorder: string;
+  tooltipText: string;
   vpocColor: string;
   volumeProfileBar: string;
   gapMarkerBg: string;
@@ -66,6 +110,7 @@ export interface ChartOptions {
   theme?: Partial<ChartTheme>;
   showVolumeProfile?: boolean;
   showGapMarkers?: boolean;
+  showSeparateVolume?: boolean;
   onVisibleRangeChange?: (range: VisibleLogicalRange) => void;
 }
 
@@ -133,6 +178,7 @@ export interface ChartSnapshot {
   gapCount: number;
   vpocPrice: number | null;
   measure: MeasureSummary | null;
+  replay: ReplayState;
 }
 
 export interface ChartApi {
@@ -147,14 +193,21 @@ export interface ChartApi {
   setAnnotations: (annotations: ChartAnnotation[]) => void;
   setShowVolumeProfile: (enabled: boolean) => void;
   setShowGapMarkers: (enabled: boolean) => void;
+  setShowSeparateVolume: (enabled: boolean) => void;
   setTheme: (theme: Partial<ChartTheme>) => void;
   fitContent: () => void;
   resetPriceScale: () => void;
   resize: (width?: number, height?: number) => void;
+  enterReplay: (startIndex?: number) => void;
+  seekReplay: (index: number) => void;
+  stepReplay: (delta: number) => boolean;
+  exitReplay: () => void;
+  getReplayState: () => ReplayState;
+  recordIntegrityEvent: (kind: IntegrityEventKind, message: string) => void;
+  getTelemetry: () => ChartTelemetry;
   subscribeVisibleRange: (
     listener: (range: VisibleLogicalRange) => void
   ) => () => void;
   getSnapshot: () => ChartSnapshot;
   destroy: () => void;
 }
-

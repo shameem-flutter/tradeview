@@ -34,8 +34,12 @@ import {
   ChartSnapshot,
   ChartTickInput,
   GapMarker,
+  IntegrityEvent,
+  IntegrityEventKind,
+  IntegritySummary,
   MeasureSummary,
   PriceBounds,
+  ReplayState,
   ViewportState,
   VisibleLogicalRange,
   VolumeProfileBin,
@@ -72,20 +76,36 @@ function toPointMap(points: LinePoint[]): Map<number, number> {
   return m;
 }
 
+const MAX_INTEGRITY_EVENTS = 40;
+
 /**
  * Pure, DOM-free chart state container.
- * Keeps raw series encapsulated inside the instance (never on globals/DOM)
- * and computes only visible-slice bounds & metrics for rendering.
+ * Keeps raw series encapsulated inside the instance (never on globals/DOM),
+ * tracks actual data integrity metrics, and supports deterministic historical replay.
  */
 export class ChartStateModel {
   #symbol = 'BTC/USD';
   #interval: ChartInterval = '1min';
   #candles: ChartCandle[] = [];
+  #fullHistory: ChartCandle[] | null = null;
+  #replayActive = false;
+  #replayIndex = 0;
+
   #aggState: AggregationState = { candle: null };
   #activeIndicators = new Set<ChartIndicatorId>(['ema20', 'rsi14']);
   #annotations: ChartAnnotation[] = [];
   #showVolumeProfile = true;
   #showGapMarkers = true;
+  #showSeparateVolume = false;
+
+  #duplicates = 0;
+  #outOfOrder = 0;
+  #missingIntervals = 0;
+  #delayed = 0;
+  #reconnects = 0;
+  #integrityEvents: IntegrityEvent[] = [];
+  #tickTimestampsMs: number[] = [];
+  #lastEventAt: string | null = null;
 
   #viewport: ViewportState = {
     visibleBars: 90,
@@ -144,6 +164,10 @@ export class ChartStateModel {
     return this.#showGapMarkers;
   }
 
+  get showSeparateVolume(): boolean {
+    return this.#showSeparateVolume;
+  }
+
   get crosshair(): CrosshairState {
     return { ...this.#crosshair };
   }
@@ -164,6 +188,10 @@ export class ChartStateModel {
     this.#showGapMarkers = enabled;
   }
 
+  setShowSeparateVolume(enabled: boolean): void {
+    this.#showSeparateVolume = enabled;
+  }
+
   setAnnotations(annotations: ChartAnnotation[]): void {
     this.#annotations = [...annotations];
   }
@@ -180,17 +208,68 @@ export class ChartStateModel {
     }
   }
 
+  recordIntegrityEvent(kind: IntegrityEventKind, message: string): void {
+    if (kind === 'duplicate') this.#duplicates += 1;
+    else if (kind === 'out_of_order') this.#outOfOrder += 1;
+    else if (kind === 'missing_interval') this.#missingIntervals += 1;
+    else if (kind === 'delayed') this.#delayed += 1;
+    else if (kind === 'reconnect') this.#reconnects += 1;
+
+    const entry: IntegrityEvent = {
+      id: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      kind,
+      message,
+      timestamp: new Date().toISOString(),
+    };
+    this.#integrityEvents = [entry, ...this.#integrityEvents].slice(
+      0,
+      MAX_INTEGRITY_EVENTS
+    );
+  }
+
+  getIntegritySummary(): IntegritySummary {
+    return {
+      duplicates: this.#duplicates,
+      outOfOrder: this.#outOfOrder,
+      missingIntervals: this.#missingIntervals,
+      delayed: this.#delayed,
+      reconnects: this.#reconnects,
+      events: [...this.#integrityEvents],
+    };
+  }
+
+  getEventsPerSecond(nowMs = Date.now()): number {
+    const cutoff = nowMs - 5000;
+    this.#tickTimestampsMs = this.#tickTimestampsMs.filter((t) => t >= cutoff);
+    return Number((this.#tickTimestampsMs.length / 5).toFixed(1));
+  }
+
+  getLastEventAt(): string | null {
+    return this.#lastEventAt;
+  }
+
   setHistory(
     rawCandles: ChartCandle[],
     interval?: ChartInterval,
     options?: { symbol?: string; preserveViewport?: boolean }
   ): void {
+    const prevSymbol = this.#symbol;
+    const prevInterval = this.#interval;
     const prevCount = this.#candles.length;
     const prevFirstTime = prevCount > 0 ? this.#candles[0].time : null;
     const prevRight = this.#viewport.rightLogical;
 
     if (interval) this.#interval = interval;
     if (options?.symbol) this.#symbol = options.symbol.trim().toUpperCase();
+
+    const symbolOrIntervalChanged =
+      prevSymbol !== this.#symbol || prevInterval !== this.#interval;
+
+    if (symbolOrIntervalChanged) {
+      this.#replayActive = false;
+      this.#fullHistory = null;
+      this.#replayIndex = 0;
+    }
 
     const seen = new Set<number>();
     const clean: ChartCandle[] = [];
@@ -223,11 +302,33 @@ export class ChartStateModel {
     }
     clean.sort((a, b) => a.time - b.time);
 
+    // Detect missing intervals in incoming historical dataset
+    const allGaps =
+      clean.length >= 2
+        ? detectMissingIntervals(clean, 0, clean.length - 1, this.#interval)
+        : [];
+    this.#missingIntervals = allGaps.length;
+    if (allGaps.length > 0 && (symbolOrIntervalChanged || prevCount === 0)) {
+      const totalMissing = allGaps.reduce((acc, g) => acc + g.missingBars, 0);
+      this.recordIntegrityEvent(
+        'missing_interval',
+        `${this.#symbol} (${this.#interval}): ${allGaps.length} gap(s), ${totalMissing} missing bar(s) detected`
+      );
+      // Adjust count so missingIntervals reflects actual dataset gap count accurately
+      this.#missingIntervals = allGaps.length;
+    }
+
+    if (this.#replayActive) {
+      this.#fullHistory = clean;
+      return;
+    }
+
     this.#candles = clean;
     this.#aggState = {
       candle: clean.length > 0 ? { ...clean[clean.length - 1] } : null,
     };
     this.#measureDrag = null;
+    this.#lastEventAt = new Date().toISOString();
     this.#recomputeAllIndicators();
 
     const wasPrepended =
@@ -256,6 +357,10 @@ export class ChartStateModel {
     accepted: boolean;
     rolledOver: boolean;
   } {
+    const nowMs = Date.now();
+    this.#tickTimestampsMs.push(nowMs);
+    this.#lastEventAt = new Date(nowMs).toISOString();
+
     const isFullCandle =
       'open' in input && 'high' in input && 'low' in input && 'close' in input;
 
@@ -272,13 +377,39 @@ export class ChartStateModel {
       ) {
         return { accepted: false, rolledOver: false };
       }
+
+      if (this.#replayActive && this.#fullHistory) {
+        this.#fullHistory = mergeCandleIntoHistory(this.#fullHistory, c, 1000);
+        return { accepted: false, rolledOver: false };
+      }
+
       const last =
         this.#candles.length > 0
           ? this.#candles[this.#candles.length - 1]
           : null;
       if (last && c.time < last.time) {
+        this.recordIntegrityEvent(
+          'out_of_order',
+          `Ignored out-of-order bar at ${c.datetime}`
+        );
         return { accepted: false, rolledOver: false };
       }
+
+      if (
+        last &&
+        c.time === last.time &&
+        c.close === last.close &&
+        c.high === last.high &&
+        c.low === last.low &&
+        c.volume === last.volume
+      ) {
+        this.recordIntegrityEvent(
+          'duplicate',
+          `Skipped identical candle update (${c.close})`
+        );
+        return { accepted: false, rolledOver: false };
+      }
+
       const rolledOver = Boolean(last && c.time > last.time);
       this.#candles = mergeCandleIntoHistory(this.#candles, c, 1000);
       this.#aggState = {
@@ -294,10 +425,30 @@ export class ChartStateModel {
     const tick = input as ChartTickInput;
     const res = applyTickToCandle(this.#aggState, tick, this.#interval);
     if (res.ignored || !res.state.candle) {
+      if (res.reason === 'duplicate') {
+        this.recordIntegrityEvent(
+          'duplicate',
+          `Deduplicated repeated tick (${tick.price})`
+        );
+      } else if (res.reason === 'out_of_order') {
+        this.recordIntegrityEvent(
+          'out_of_order',
+          `Rejected out-of-order tick (${tick.timestamp})`
+        );
+      }
       return { accepted: false, rolledOver: false };
     }
 
     this.#aggState = res.state;
+    if (this.#replayActive && this.#fullHistory) {
+      this.#fullHistory = mergeCandleIntoHistory(
+        this.#fullHistory,
+        res.state.candle,
+        1000
+      );
+      return { accepted: false, rolledOver: false };
+    }
+
     this.#candles = mergeCandleIntoHistory(
       this.#candles,
       res.state.candle,
@@ -308,6 +459,76 @@ export class ChartStateModel {
     }
     this.#updateTailIndicators();
     return { accepted: true, rolledOver: res.rolledOver };
+  }
+
+  // --- Event Replay / Time Travel ---
+
+  enterReplay(startIndex?: number): void {
+    const source = this.#replayActive
+      ? this.#fullHistory ?? this.#candles
+      : this.#candles;
+    if (source.length < 2) return;
+
+    this.#fullHistory = [...source];
+    this.#replayActive = true;
+    const defaultStart = Math.max(10, Math.floor(source.length * 0.4));
+    const idx =
+      startIndex !== undefined
+        ? Math.max(1, Math.min(source.length - 1, startIndex))
+        : Math.min(source.length - 1, defaultStart);
+    this.seekReplay(idx);
+  }
+
+  seekReplay(index: number): void {
+    if (!this.#replayActive || !this.#fullHistory || this.#fullHistory.length === 0) {
+      return;
+    }
+    const clamped = Math.max(1, Math.min(this.#fullHistory.length - 1, index));
+    this.#replayIndex = clamped;
+    this.#candles = this.#fullHistory.slice(0, clamped + 1);
+    this.#recomputeAllIndicators();
+    this.fitContent();
+  }
+
+  stepReplay(delta: number): boolean {
+    if (!this.#replayActive || !this.#fullHistory) return false;
+    const next = this.#replayIndex + delta;
+    if (next >= this.#fullHistory.length) {
+      return false;
+    }
+    this.seekReplay(next);
+    return true;
+  }
+
+  exitReplay(): void {
+    if (!this.#replayActive) return;
+    const restored = this.#fullHistory ?? this.#candles;
+    this.#replayActive = false;
+    this.#fullHistory = null;
+    this.#replayIndex = 0;
+    this.#candles = restored;
+    this.#aggState = {
+      candle: restored.length > 0 ? { ...restored[restored.length - 1] } : null,
+    };
+    this.#recomputeAllIndicators();
+    this.fitContent();
+  }
+
+  getReplayState(): ReplayState {
+    const source = this.#replayActive
+      ? this.#fullHistory ?? this.#candles
+      : this.#candles;
+    const curr =
+      this.#candles.length > 0 ? this.#candles[this.#candles.length - 1] : null;
+    return {
+      active: this.#replayActive,
+      index: this.#replayActive
+        ? this.#replayIndex
+        : Math.max(0, source.length - 1),
+      total: source.length,
+      currentTime: curr?.time ?? null,
+      currentDatetime: curr?.datetime ?? null,
+    };
   }
 
   fitContent(): void {
@@ -531,6 +752,7 @@ export class ChartStateModel {
       gapCount: frame.gaps.length,
       vpocPrice: frame.volumeProfile.vpocPrice,
       measure: frame.measure,
+      replay: this.getReplayState(),
     };
   }
 
@@ -595,4 +817,3 @@ export class ChartStateModel {
     }
   }
 }
-

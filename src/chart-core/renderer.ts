@@ -9,44 +9,54 @@ import { ChartCandle, ChartTheme, PriceBounds } from './types';
 
 export const DEFAULT_LIGHT_THEME: ChartTheme = {
   background: '#ffffff',
-  grid: '#f4f4f5',
-  border: '#e4e4e7',
-  text: '#18181b',
-  textMuted: '#71717a',
-  upColor: '#089981',
-  downColor: '#f23645',
-  volumeUp: 'rgba(8, 153, 129, 0.22)',
-  volumeDown: 'rgba(242, 54, 69, 0.22)',
-  crosshair: 'rgba(24, 24, 27, 0.35)',
-  crosshairLabelBg: '#18181b',
+  secondaryBg: '#f8fafc',
+  grid: '#f1f5f9',
+  border: '#e5e7eb',
+  text: '#111827',
+  textMuted: '#6b7280',
+  accent: '#635bdb',
+  upColor: '#16a37a',
+  downColor: '#e05260',
+  volumeUp: 'rgba(22, 163, 122, 0.28)',
+  volumeDown: 'rgba(224, 82, 96, 0.28)',
+  crosshair: 'rgba(99, 91, 219, 0.45)',
+  crosshairLabelBg: '#111827',
   crosshairLabelText: '#ffffff',
-  vpocColor: '#6366f1',
-  volumeProfileBar: 'rgba(99, 102, 241, 0.14)',
+  tooltipBg: 'rgba(255, 255, 255, 0.96)',
+  tooltipBorder: '#e5e7eb',
+  tooltipText: '#111827',
+  vpocColor: '#635bdb',
+  volumeProfileBar: 'rgba(99, 91, 219, 0.14)',
   gapMarkerBg: 'rgba(245, 158, 11, 0.08)',
   gapMarkerLine: 'rgba(217, 119, 6, 0.45)',
-  measureFill: 'rgba(37, 99, 235, 0.08)',
-  measureBorder: '#2563eb',
+  measureFill: 'rgba(99, 91, 219, 0.09)',
+  measureBorder: '#635bdb',
 };
 
 export const DEFAULT_DARK_THEME: ChartTheme = {
   background: '#090d16',
+  secondaryBg: '#0c111d',
   grid: 'rgba(148, 163, 184, 0.08)',
   border: '#1e293b',
   text: '#f1f5f9',
   textMuted: '#94a3b8',
+  accent: '#7c74e8',
   upColor: '#10b981',
   downColor: '#f43f5e',
-  volumeUp: 'rgba(16, 185, 129, 0.24)',
-  volumeDown: 'rgba(244, 63, 94, 0.24)',
-  crosshair: 'rgba(148, 163, 184, 0.4)',
+  volumeUp: 'rgba(16, 185, 129, 0.28)',
+  volumeDown: 'rgba(244, 63, 94, 0.28)',
+  crosshair: 'rgba(124, 116, 232, 0.5)',
   crosshairLabelBg: '#1e293b',
   crosshairLabelText: '#f8fafc',
+  tooltipBg: 'rgba(15, 23, 42, 0.95)',
+  tooltipBorder: '#334155',
+  tooltipText: '#f8fafc',
   vpocColor: '#818cf8',
   volumeProfileBar: 'rgba(129, 140, 248, 0.18)',
   gapMarkerBg: 'rgba(245, 158, 11, 0.12)',
   gapMarkerLine: 'rgba(251, 191, 36, 0.5)',
-  measureFill: 'rgba(56, 189, 248, 0.12)',
-  measureBorder: '#38bdf8',
+  measureFill: 'rgba(124, 116, 232, 0.14)',
+  measureBorder: '#7c74e8',
 };
 
 export interface ChartLayout {
@@ -58,6 +68,8 @@ export interface ChartLayout {
   timeAxisHeight: number;
   mainTop: number;
   mainHeight: number;
+  volTop: number;
+  volHeight: number;
   rsiTop: number;
   rsiHeight: number;
   macdTop: number;
@@ -68,26 +80,36 @@ export function computeChartLayout(
   width: number,
   height: number,
   hasRsi: boolean,
-  hasMacd: boolean
+  hasMacd: boolean,
+  hasSeparateVol = false
 ): ChartLayout {
-  const priceAxisWidth = width < 480 ? 58 : 72;
+  const priceAxisWidth = width < 480 ? 58 : 74;
   const timeAxisHeight = 26;
   const plotLeft = 0;
   const plotWidth = Math.max(40, width - priceAxisWidth);
   const usableHeight = Math.max(80, height - timeAxisHeight);
 
-  const subCount = (hasRsi ? 1 : 0) + (hasMacd ? 1 : 0);
-  const subRatio = subCount === 2 ? 0.18 : subCount === 1 ? 0.22 : 0;
-  const subHeight = Math.floor(usableHeight * subRatio);
-  const mainHeight = Math.max(40, usableHeight - subHeight * subCount);
+  const subCount =
+    (hasSeparateVol ? 1 : 0) + (hasRsi ? 1 : 0) + (hasMacd ? 1 : 0);
+  const volRatio = hasSeparateVol ? (subCount >= 3 ? 0.13 : 0.16) : 0;
+  const oscRatio = subCount >= 3 ? 0.15 : subCount === 2 ? 0.17 : 0.21;
+
+  const volHeight = hasSeparateVol ? Math.floor(usableHeight * volRatio) : 0;
+  const rsiHeight = hasRsi ? Math.floor(usableHeight * oscRatio) : 0;
+  const macdHeight = hasMacd ? Math.floor(usableHeight * oscRatio) : 0;
+  const mainHeight = Math.max(
+    48,
+    usableHeight - volHeight - rsiHeight - macdHeight
+  );
 
   let nextTop = mainHeight;
+  const volTop = hasSeparateVol ? nextTop : 0;
+  if (hasSeparateVol) nextTop += volHeight;
+
   const rsiTop = hasRsi ? nextTop : 0;
-  const rsiHeight = hasRsi ? subHeight : 0;
-  if (hasRsi) nextTop += subHeight;
+  if (hasRsi) nextTop += rsiHeight;
 
   const macdTop = hasMacd ? nextTop : 0;
-  const macdHeight = hasMacd ? subHeight : 0;
 
   return {
     width,
@@ -98,6 +120,8 @@ export function computeChartLayout(
     timeAxisHeight,
     mainTop: 0,
     mainHeight,
+    volTop,
+    volHeight,
     rsiTop,
     rsiHeight,
     macdTop,
@@ -121,6 +145,12 @@ function formatAxisTime(unixSec: number, interval: string): string {
 function formatCrosshairTime(unixSec: number): string {
   const d = new Date(unixSec * 1000);
   return d.toISOString().replace('T', ' ').slice(5, 16);
+}
+
+function formatCompactVolume(vol: number): string {
+  if (vol >= 1_000_000) return `${(vol / 1_000_000).toFixed(2)}M`;
+  if (vol >= 1_000) return `${(vol / 1_000).toFixed(1)}K`;
+  return String(Math.round(vol));
 }
 
 function crisp(val: number): number {
@@ -178,7 +208,14 @@ export class ChartCanvasRenderer {
     const active = model.activeIndicators;
     const hasRsi = active.has('rsi14');
     const hasMacd = active.has('macd');
-    const layout = computeChartLayout(this.#width, this.#height, hasRsi, hasMacd);
+    const hasSeparateVol = model.showSeparateVolume;
+    const layout = computeChartLayout(
+      this.#width,
+      this.#height,
+      hasRsi,
+      hasMacd,
+      hasSeparateVol
+    );
 
     ctx.save();
     ctx.scale(this.#dpr, this.#dpr);
@@ -191,7 +228,7 @@ export class ChartCanvasRenderer {
     const { range, bounds, volumeProfile, gaps, measure, measureDrag } = frame;
     const candles = model.candles;
     const slotWidth = layout.plotWidth / Math.max(1, model.viewport.visibleBars);
-    const barBodyWidth = Math.max(1, Math.min(18, slotWidth * 0.68));
+    const barBodyWidth = Math.max(1.5, Math.min(18, slotWidth * 0.68));
     const fontMono =
       '11px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
     ctx.font = fontMono;
@@ -205,7 +242,7 @@ export class ChartCanvasRenderer {
     ctx.rect(layout.plotLeft, layout.mainTop, layout.plotWidth, layout.mainHeight);
     ctx.clip();
 
-    // 2. Missing-Interval Gap Markers (rendered behind candles)
+    // 2. Missing-Interval Gap Markers
     for (const gap of gaps) {
       const xPrev = indexToX(
         gap.afterIndex - 1,
@@ -241,13 +278,13 @@ export class ChartCanvasRenderer {
         const label = `gap ${gap.missingBars}b`;
         const tw = ctx.measureText(label).width + 8;
         ctx.fillStyle = '#fef3c7';
-        ctx.fillRect(xMid - tw / 2, layout.mainTop + 26, tw, 15);
+        ctx.fillRect(xMid - tw / 2, layout.mainTop + 28, tw, 15);
         ctx.fillStyle = '#92400e';
-        ctx.fillText(label, xMid - tw / 2 + 4, layout.mainTop + 37);
+        ctx.fillText(label, xMid - tw / 2 + 4, layout.mainTop + 39);
       }
     }
 
-    // 3. Visible-Range Volume Profile (right edge histogram + VPOC)
+    // 3. Visible-Range Volume Profile + VPOC
     if (volumeProfile.bins.length > 0 && volumeProfile.maxBinVolume > 0) {
       const maxProfileWidth = Math.min(96, layout.plotWidth * 0.16);
       for (const bin of volumeProfile.bins) {
@@ -266,7 +303,7 @@ export class ChartCanvasRenderer {
         const h = Math.max(1, yBot - yTop - 1);
         const w = (bin.volume / volumeProfile.maxBinVolume) * maxProfileWidth;
         ctx.fillStyle = bin.isVpoc
-          ? 'rgba(99, 102, 241, 0.28)'
+          ? 'rgba(99, 91, 219, 0.28)'
           : t.volumeProfileBar;
         ctx.fillRect(layout.plotWidth - w, yTop, w, h);
       }
@@ -290,14 +327,14 @@ export class ChartCanvasRenderer {
       }
     }
 
-    // 4. Volume Histogram (bottom 18% of main pane)
-    if (range.startIdx <= range.endIdx) {
+    // 4. Overlay Volume Histogram (only when NOT in separate volume pane mode)
+    if (!hasSeparateVol && range.startIdx <= range.endIdx) {
       let maxVol = 0;
       for (let i = range.startIdx; i <= range.endIdx; i++) {
         if (candles[i].volume > maxVol) maxVol = candles[i].volume;
       }
       if (maxVol > 0) {
-        const volZoneHeight = layout.mainHeight * 0.18;
+        const volZoneHeight = layout.mainHeight * 0.16;
         const volBaseY = layout.mainTop + layout.mainHeight;
         for (let i = range.startIdx; i <= range.endIdx; i++) {
           const c = candles[i];
@@ -338,7 +375,6 @@ export class ChartCanvasRenderer {
         const yLow = priceToY(c.low, bounds, layout.mainTop, layout.mainHeight);
         const color = c.close >= c.open ? t.upColor : t.downColor;
 
-        // Wick
         ctx.strokeStyle = color;
         ctx.lineWidth = 1;
         ctx.beginPath();
@@ -346,9 +382,8 @@ export class ChartCanvasRenderer {
         ctx.lineTo(crisp(x), Math.round(yLow));
         ctx.stroke();
 
-        // Body
         const bodyTop = Math.min(yOpen, yClose);
-        const bodyH = Math.max(1, Math.abs(yClose - yOpen));
+        const bodyH = Math.max(1.5, Math.abs(yClose - yOpen));
         ctx.fillStyle = color;
         ctx.fillRect(
           Math.round(x - barBodyWidth / 2),
@@ -359,7 +394,7 @@ export class ChartCanvasRenderer {
       }
     }
 
-    // 6. Overlay Indicators
+    // 6. Overlay Indicators (clearly distinguishable colors)
     const cache = model.indicatorCache;
     if (range.startIdx <= range.endIdx) {
       if (active.has('bb20')) {
@@ -373,7 +408,7 @@ export class ChartCanvasRenderer {
           layout,
           bounds,
           (time) => cache.bb20.get(time)?.upper,
-          'rgba(113, 113, 122, 0.55)',
+          'rgba(107, 114, 128, 0.55)',
           1
         );
         this.#drawLineFromLookup(
@@ -386,7 +421,7 @@ export class ChartCanvasRenderer {
           layout,
           bounds,
           (time) => cache.bb20.get(time)?.middle,
-          'rgba(113, 113, 122, 0.35)',
+          'rgba(107, 114, 128, 0.35)',
           1
         );
         this.#drawLineFromLookup(
@@ -399,7 +434,7 @@ export class ChartCanvasRenderer {
           layout,
           bounds,
           (time) => cache.bb20.get(time)?.lower,
-          'rgba(113, 113, 122, 0.55)',
+          'rgba(107, 114, 128, 0.55)',
           1
         );
       }
@@ -415,7 +450,7 @@ export class ChartCanvasRenderer {
           bounds,
           (time) => cache.ema20.get(time),
           '#2563eb',
-          1.5
+          1.75
         );
       }
       if (active.has('ema50')) {
@@ -429,8 +464,8 @@ export class ChartCanvasRenderer {
           layout,
           bounds,
           (time) => cache.ema50.get(time),
-          '#d97706',
-          1.5
+          '#f59e0b',
+          1.75
         );
       }
       if (active.has('sma20')) {
@@ -459,13 +494,13 @@ export class ChartCanvasRenderer {
           layout,
           bounds,
           (time) => cache.vwap.get(time),
-          '#db2777',
+          '#ec4899',
           1.5
         );
       }
     }
 
-    // 7. Annotations (Horizontal Lines + Bar Markers)
+    // 7. Annotations
     const timeToIndex = new Map<number, number>();
     if (range.startIdx <= range.endIdx) {
       for (let i = range.startIdx; i <= range.endIdx; i++) {
@@ -487,7 +522,6 @@ export class ChartCanvasRenderer {
           ctx.stroke();
           ctx.restore();
 
-          // Label tag inside plot right
           const tag = `${ann.label} ${formatChartPrice(ann.price, bounds.max - bounds.min)}`;
           const tw = ctx.measureText(tag).width + 8;
           ctx.fillStyle = ann.color;
@@ -594,9 +628,9 @@ export class ChartCanvasRenderer {
       const pillX = Math.max(8, Math.min(layout.plotWidth - pillW - 8, boxX));
       const pillY = boxY > 28 ? boxY - 24 : boxY + boxH + 6;
 
-      ctx.fillStyle = '#18181b';
+      ctx.fillStyle = t.crosshairLabelBg;
       ctx.fillRect(pillX, pillY, pillW, 20);
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = t.crosshairLabelText;
       ctx.fillText(summary, pillX + 7, pillY + 13);
     }
 
@@ -620,7 +654,7 @@ export class ChartCanvasRenderer {
 
     ctx.restore(); // end main plot clip
 
-    // Latest price tag on right price axis
+    // Latest price tag + EMA active pills on right axis
     if (candles.length > 0) {
       const last = candles[candles.length - 1];
       const yLast = priceToY(last.close, bounds, layout.mainTop, layout.mainHeight);
@@ -637,7 +671,6 @@ export class ChartCanvasRenderer {
       }
     }
 
-    // VPOC tag on right price axis
     if (volumeProfile.vpocPrice !== null) {
       const vpocY = priceToY(
         volumeProfile.vpocPrice,
@@ -657,7 +690,21 @@ export class ChartCanvasRenderer {
       }
     }
 
-    // 10. Sub-panes (RSI & MACD)
+    // 10. Separate Volume Pane (when enabled)
+    if (hasSeparateVol) {
+      this.#drawSeparateVolumePane(
+        ctx,
+        model,
+        layout,
+        range.startIdx,
+        range.endIdx,
+        range.from,
+        barBodyWidth,
+        t
+      );
+    }
+
+    // 11. RSI & MACD Panes
     if (hasRsi) {
       this.#drawRsiPane(ctx, model, layout, range.startIdx, range.endIdx, range.from, t);
     }
@@ -665,16 +712,19 @@ export class ChartCanvasRenderer {
       this.#drawMacdPane(ctx, model, layout, range.startIdx, range.endIdx, range.from, t);
     }
 
-    // 11. Bottom Time Axis
+    // 12. Bottom Time Axis
     this.#drawTimeAxis(ctx, model, layout, range.startIdx, range.endIdx, range.from, t);
 
-    // 12. Crosshair (synchronized across all panes)
+    // 13. Crosshair + Floating OHLCV Hover Card
     const ch = model.crosshair;
     if (ch.active && ch.x >= layout.plotLeft && ch.x <= layout.plotWidth) {
       this.#drawCrosshair(ctx, model, layout, bounds, t);
+      if (ch.hoverIndex !== null && candles[ch.hoverIndex]) {
+        this.#drawHoverTooltip(ctx, candles[ch.hoverIndex], ch.x, ch.y, layout, t);
+      }
     }
 
-    // 13. Inline OHLCV Readout drawn directly on Canvas (no raw data in DOM nodes)
+    // 14. Top-Left Inline OHLCV HUD
     this.#drawCanvasHud(ctx, model, layout, t);
 
     ctx.restore();
@@ -706,7 +756,6 @@ export class ChartCanvasRenderer {
       ctx.fillText(formatChartPrice(val, span), layout.plotWidth + 8, y + 4);
     }
 
-    // Right price axis separator
     ctx.strokeStyle = t.border;
     ctx.beginPath();
     ctx.moveTo(crisp(layout.plotWidth), 0);
@@ -752,6 +801,70 @@ export class ChartCanvasRenderer {
     ctx.restore();
   }
 
+  #drawSeparateVolumePane(
+    ctx: CanvasRenderingContext2D,
+    model: ChartStateModel,
+    layout: ChartLayout,
+    startIdx: number,
+    endIdx: number,
+    fromLogical: number,
+    barBodyWidth: number,
+    t: ChartTheme
+  ): void {
+    const top = layout.volTop;
+    const height = layout.volHeight;
+    const candles = model.candles;
+
+    ctx.strokeStyle = t.border;
+    ctx.beginPath();
+    ctx.moveTo(0, crisp(top));
+    ctx.lineTo(layout.width, crisp(top));
+    ctx.stroke();
+
+    let maxVol = 0;
+    for (let i = startIdx; i <= endIdx; i++) {
+      if (candles[i].volume > maxVol) maxVol = candles[i].volume;
+    }
+
+    if (maxVol > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(layout.plotLeft, top, layout.plotWidth, height);
+      ctx.clip();
+
+      const usableH = Math.max(10, height - 18);
+      const baseY = top + height;
+      for (let i = startIdx; i <= endIdx; i++) {
+        const c = candles[i];
+        if (c.volume <= 0) continue;
+        const x = indexToX(
+          i,
+          fromLogical,
+          model.viewport.visibleBars,
+          layout.plotLeft,
+          layout.plotWidth
+        );
+        const h = Math.max(1, (c.volume / maxVol) * usableH);
+        ctx.fillStyle = c.close >= c.open ? t.volumeUp : t.volumeDown;
+        ctx.fillRect(
+          Math.round(x - barBodyWidth / 2),
+          Math.round(baseY - h),
+          Math.max(1, Math.round(barBodyWidth)),
+          Math.round(h)
+        );
+      }
+      ctx.restore();
+
+      ctx.fillStyle = t.textMuted;
+      ctx.fillText(formatCompactVolume(maxVol), layout.plotWidth + 8, top + 16);
+    }
+
+    const lastVol =
+      candles.length > 0 ? candles[candles.length - 1].volume : 0;
+    ctx.fillStyle = t.textMuted;
+    ctx.fillText(`Volume  ${formatCompactVolume(lastVol)}`, 8, top + 14);
+  }
+
   #drawRsiPane(
     ctx: CanvasRenderingContext2D,
     model: ChartStateModel,
@@ -771,10 +884,9 @@ export class ChartCanvasRenderer {
     ctx.lineTo(layout.width, crisp(top));
     ctx.stroke();
 
-    // 70 / 30 levels
     for (const ref of [
-      { val: 70, color: 'rgba(242, 54, 69, 0.35)' },
-      { val: 30, color: 'rgba(8, 153, 129, 0.35)' },
+      { val: 70, color: 'rgba(224, 82, 96, 0.38)' },
+      { val: 30, color: 'rgba(22, 163, 122, 0.38)' },
     ]) {
       const y = priceToY(ref.val, bounds, top, height);
       ctx.save();
@@ -797,8 +909,8 @@ export class ChartCanvasRenderer {
 
     const cache = model.indicatorCache.rsi14;
     const candles = model.candles;
-    ctx.strokeStyle = '#2563eb';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = t.accent;
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
     let started = false;
 
@@ -826,16 +938,24 @@ export class ChartCanvasRenderer {
     ctx.stroke();
     ctx.restore();
 
-    // Latest RSI label
+    let latestRsiText = '';
     if (candles.length > 0) {
       const lastRsi = cache.get(candles[candles.length - 1].time);
       if (lastRsi !== undefined) {
+        latestRsiText = `  ${lastRsi.toFixed(2)}`;
         const y = priceToY(lastRsi, bounds, top, height);
-        this.#drawRightAxisPill(ctx, layout, y, lastRsi.toFixed(1), '#2563eb', '#ffffff');
+        this.#drawRightAxisPill(
+          ctx,
+          layout,
+          y,
+          lastRsi.toFixed(1),
+          t.accent,
+          '#ffffff'
+        );
       }
     }
     ctx.fillStyle = t.textMuted;
-    ctx.fillText('RSI(14)', 8, top + 14);
+    ctx.fillText(`RSI(14)${latestRsiText}`, 8, top + 14);
   }
 
   #drawMacdPane(
@@ -880,7 +1000,6 @@ export class ChartCanvasRenderer {
     ctx.rect(layout.plotLeft, top, layout.plotWidth, height);
     ctx.clip();
 
-    // Zero line
     ctx.strokeStyle = t.grid;
     ctx.beginPath();
     ctx.moveTo(layout.plotLeft, crisp(zeroY));
@@ -890,7 +1009,6 @@ export class ChartCanvasRenderer {
     const slotW = layout.plotWidth / Math.max(1, model.viewport.visibleBars);
     const barW = Math.max(1, Math.min(12, slotW * 0.6));
 
-    // Histogram
     for (let i = startIdx; i <= endIdx; i++) {
       const m = cache.get(candles[i].time);
       if (!m) continue;
@@ -903,7 +1021,7 @@ export class ChartCanvasRenderer {
       );
       const yVal = priceToY(m.histogram, bounds, top, height);
       ctx.fillStyle =
-        m.histogram >= 0 ? 'rgba(8, 153, 129, 0.45)' : 'rgba(242, 54, 69, 0.45)';
+        m.histogram >= 0 ? 'rgba(22, 163, 122, 0.48)' : 'rgba(224, 82, 96, 0.48)';
       ctx.fillRect(
         Math.round(x - barW / 2),
         Math.round(Math.min(zeroY, yVal)),
@@ -912,13 +1030,12 @@ export class ChartCanvasRenderer {
       );
     }
 
-    // MACD line & Signal line
     for (const cfg of [
       { pick: (m: { macd: number; signal: number }) => m.macd, color: '#2563eb' },
-      { pick: (m: { macd: number; signal: number }) => m.signal, color: '#ea580c' },
+      { pick: (m: { macd: number; signal: number }) => m.signal, color: '#f59e0b' },
     ]) {
       ctx.strokeStyle = cfg.color;
-      ctx.lineWidth = 1.3;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       let started = false;
       for (let i = startIdx; i <= endIdx; i++) {
@@ -987,7 +1104,6 @@ export class ChartCanvasRenderer {
       if (x < layout.plotLeft + 24 || x > layout.plotWidth - 24) continue;
       if (x - lastDrawnX < minLabelSpacingPx) continue;
 
-      // Vertical time gridline on main pane
       ctx.strokeStyle = t.grid;
       ctx.beginPath();
       ctx.moveTo(crisp(x), layout.mainTop);
@@ -1017,13 +1133,11 @@ export class ChartCanvasRenderer {
     ctx.lineWidth = 1;
     ctx.setLineDash([3, 3]);
 
-    // Vertical line across all panes
     ctx.beginPath();
     ctx.moveTo(crisp(ch.x), 0);
     ctx.lineTo(crisp(ch.x), axisTop);
     ctx.stroke();
 
-    // Horizontal line inside active pane
     if (ch.y >= 0 && ch.y <= axisTop) {
       ctx.beginPath();
       ctx.moveTo(layout.plotLeft, crisp(ch.y));
@@ -1032,7 +1146,6 @@ export class ChartCanvasRenderer {
     }
     ctx.restore();
 
-    // Right price pill for main pane
     if (ch.y >= layout.mainTop && ch.y <= layout.mainTop + layout.mainHeight) {
       const span = bounds.max - bounds.min;
       const ratio = 1 - (ch.y - layout.mainTop) / Math.max(1, layout.mainHeight);
@@ -1047,7 +1160,6 @@ export class ChartCanvasRenderer {
       );
     }
 
-    // Bottom time pill if hovering a valid bar
     if (ch.hoverIndex !== null && model.candles[ch.hoverIndex]) {
       const label = formatCrosshairTime(model.candles[ch.hoverIndex].time);
       const tw = ctx.measureText(label).width + 12;
@@ -1057,6 +1169,59 @@ export class ChartCanvasRenderer {
       ctx.fillStyle = t.crosshairLabelText;
       ctx.fillText(label, px + 6, axisTop + 16);
     }
+  }
+
+  #drawHoverTooltip(
+    ctx: CanvasRenderingContext2D,
+    candle: ChartCandle,
+    cursorX: number,
+    cursorY: number,
+    layout: ChartLayout,
+    t: ChartTheme
+  ): void {
+    if (layout.plotWidth < 260) return;
+    const span = Math.abs(candle.close);
+    const fmt = (n: number) => formatChartPrice(n, span < 10 ? 0.1 : 10);
+
+    const lines = [
+      { label: '', val: candle.datetime, color: t.textMuted },
+      { label: 'O', val: fmt(candle.open), color: t.tooltipText },
+      { label: 'H', val: fmt(candle.high), color: t.upColor },
+      { label: 'L', val: fmt(candle.low), color: t.downColor },
+      { label: 'C', val: fmt(candle.close), color: t.tooltipText },
+      { label: 'Vol', val: formatCompactVolume(candle.volume), color: t.textMuted },
+    ];
+
+    const boxW = 142;
+    const boxH = 18 + lines.length * 14;
+    const placeRight = cursorX + boxW + 18 < layout.plotWidth;
+    const bx = placeRight ? cursorX + 12 : Math.max(8, cursorX - boxW - 12);
+    const by = Math.max(
+      28,
+      Math.min(layout.mainTop + layout.mainHeight - boxH - 8, cursorY - boxH / 2)
+    );
+
+    ctx.save();
+    ctx.fillStyle = t.tooltipBg;
+    ctx.strokeStyle = t.tooltipBorder;
+    ctx.lineWidth = 1;
+    ctx.fillRect(bx, by, boxW, boxH);
+    ctx.strokeRect(crisp(bx), crisp(by), boxW, boxH);
+
+    let ly = by + 16;
+    for (const row of lines) {
+      if (row.label) {
+        ctx.fillStyle = t.textMuted;
+        ctx.fillText(row.label, bx + 8, ly);
+        ctx.fillStyle = row.color;
+        ctx.fillText(row.val, bx + 36, ly);
+      } else {
+        ctx.fillStyle = row.color;
+        ctx.fillText(row.val, bx + 8, ly);
+      }
+      ly += 14;
+    }
+    ctx.restore();
   }
 
   #drawRightAxisPill(
@@ -1069,7 +1234,12 @@ export class ChartCanvasRenderer {
   ): void {
     const clampedY = Math.max(9, Math.min(layout.height - 36, y));
     ctx.fillStyle = bg;
-    ctx.fillRect(layout.plotWidth + 1, Math.round(clampedY - 9), layout.priceAxisWidth - 2, 18);
+    ctx.fillRect(
+      layout.plotWidth + 1,
+      Math.round(clampedY - 9),
+      layout.priceAxisWidth - 2,
+      18
+    );
     ctx.fillStyle = fg;
     ctx.fillText(text, layout.plotWidth + 7, Math.round(clampedY + 4));
   }
@@ -1107,7 +1277,7 @@ export class ChartCanvasRenderer {
         color: isUp ? t.upColor : t.downColor,
       },
       {
-        text: `Vol ${Math.round(bar.volume).toLocaleString()}`,
+        text: `Vol ${formatCompactVolume(bar.volume)}`,
         color: t.textMuted,
       },
     ];
@@ -1130,4 +1300,3 @@ export class ChartCanvasRenderer {
     }
   }
 }
-

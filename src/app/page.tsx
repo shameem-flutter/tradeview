@@ -1,9 +1,29 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Moon, PanelRightClose, PanelRightOpen, Search, Sun } from 'lucide-react';
+import {
+  Activity,
+  ExternalLink,
+  History,
+  Layers,
+  Moon,
+  PanelRightClose,
+  PanelRightOpen,
+  Search,
+  ShieldCheck,
+  Sun,
+} from 'lucide-react';
+import {
+  ChartApi,
+  ChartTelemetry,
+  IntegrityEventKind,
+  ReplayState,
+} from '@/chart-core';
+import AgentPanel, { AgentPanelTab } from '@/components/AgentPanel';
+import ReplayBar from '@/components/ReplayBar';
+import StatusBar from '@/components/StatusBar';
 import TradingChart from '@/components/TradingChart';
-import AgentPanel from '@/components/AgentPanel';
+import WorkspaceOverlay, { OverlayView } from '@/components/WorkspaceOverlay';
 import { mergeCandleIntoHistory } from '@/lib/candle-aggregator';
 import { analyzeMarketState } from '@/lib/indicators';
 import {
@@ -14,7 +34,7 @@ import {
   Interval,
 } from '@/lib/types';
 
-const QUICK_SYMBOLS = ['AAPL', 'NVDA', 'TSLA', 'BTC/USD', 'EUR/USD'];
+const QUICK_SYMBOLS = ['BTC/USD', 'AAPL', 'NVDA', 'TSLA', 'EUR/USD'];
 
 const INTERVALS: Interval[] = ['1min', '5min', '15min', '1h', '1day'];
 
@@ -39,6 +59,7 @@ export default function HomePage() {
   const [sseConnected, setSseConnected] = useState(false);
   const [simLive, setSimLive] = useState(false);
   const [agentOpen, setAgentOpen] = useState(true);
+  const [agentTab, setAgentTab] = useState<AgentPanelTab>('overview');
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [feedError, setFeedError] = useState<string | null>(null);
@@ -46,8 +67,28 @@ export default function HomePage() {
     () => new Set(['ema20', 'rsi14'])
   );
 
+  // Telemetry, Data Integrity & Event Replay
+  const [overlayView, setOverlayView] = useState<OverlayView>(null);
+  const [telemetry, setTelemetry] = useState<ChartTelemetry | null>(null);
+  const [externalIntegrityEvent, setExternalIntegrityEvent] = useState<{
+    id: string;
+    kind: IntegrityEventKind;
+    message: string;
+  } | null>(null);
+  const [replayState, setReplayState] = useState<ReplayState>({
+    active: false,
+    index: 0,
+    total: 0,
+    currentTime: null,
+    currentDatetime: null,
+  });
+  const [replayPlaying, setReplayPlaying] = useState(false);
+  const [replaySpeed, setReplaySpeed] = useState(1);
+
   const searchRef = useRef<HTMLInputElement | null>(null);
+  const chartApiRef = useRef<ChartApi | null>(null);
   const historyOutputSizeRef = useRef(150);
+  const hadConnectionRef = useRef(false);
 
   const currentKey = `${symbol}:${interval}`;
   const isLoading = loadedKey !== currentKey && candles.length === 0;
@@ -93,7 +134,22 @@ export default function HomePage() {
         setCandles(json.candles ?? []);
         setAnnotations(json.annotations ?? []);
         setLatestTick(null);
+        setReplayPlaying(false);
+        setReplayState({
+          active: false,
+          index: Math.max(0, (json.candles?.length ?? 1) - 1),
+          total: json.candles?.length ?? 0,
+          currentTime: null,
+          currentDatetime: null,
+        });
         setDataStatus(json.dataStatus ?? 'delayed');
+        if (json.dataStatus === 'stale' || json.dataStatus === 'delayed') {
+          setExternalIntegrityEvent({
+            id: `hist_${Date.now()}`,
+            kind: 'delayed',
+            message: `${symbol} (${interval}) historical snapshot loaded (${json.dataStatus})`,
+          });
+        }
         setLoadedKey(`${symbol}:${interval}`);
       } catch (err) {
         if ((err as Error).name === 'AbortError') return;
@@ -126,7 +182,7 @@ export default function HomePage() {
     }
   }, [symbol, interval]);
 
-  // SSE stream for genuine live WebSocket ticks (or explicit demo simulation) + annotations
+  // SSE stream for live WebSocket ticks, integrity telemetry, and annotations
   useEffect(() => {
     const es = new EventSource(
       `/api/market/stream?symbol=${encodeURIComponent(symbol)}&interval=${interval}&sim=${simLive ? '1' : '0'}`
@@ -134,6 +190,14 @@ export default function HomePage() {
 
     es.addEventListener('connected', (evt) => {
       setSseConnected(true);
+      if (hadConnectionRef.current) {
+        setExternalIntegrityEvent({
+          id: `reconn_${Date.now()}`,
+          kind: 'reconnect',
+          message: `SSE stream reconnected for ${symbol} (${interval})`,
+        });
+      }
+      hadConnectionRef.current = true;
       try {
         const payload = JSON.parse((evt as MessageEvent).data) as {
           dataStatus?: DataStatus;
@@ -163,11 +227,31 @@ export default function HomePage() {
       }
     });
 
+    es.addEventListener('integrity', (evt) => {
+      try {
+        const payload = JSON.parse((evt as MessageEvent).data) as {
+          kind?: IntegrityEventKind;
+          message?: string;
+        };
+        if (payload.kind && payload.message) {
+          setExternalIntegrityEvent({
+            id: `srv_${Date.now()}_${Math.random()}`,
+            kind: payload.kind,
+            message: payload.message,
+          });
+        }
+      } catch {
+        // ignore
+      }
+    });
+
     es.addEventListener('annotation', () => {
       refreshAnnotations();
     });
 
-    es.onerror = () => setSseConnected(false);
+    es.onerror = () => {
+      setSseConnected(false);
+    };
 
     return () => {
       es.close();
@@ -196,6 +280,52 @@ export default function HomePage() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+
+  // Replay playback loop
+  useEffect(() => {
+    if (!replayState.active || !replayPlaying) return;
+    const ms = Math.max(80, Math.round(600 / replaySpeed));
+    const timer = setInterval(() => {
+      const api = chartApiRef.current;
+      if (!api) return;
+      const moved = api.stepReplay(1);
+      const nextState = api.getReplayState();
+      setReplayState(nextState);
+      if (!moved) {
+        setReplayPlaying(false);
+      }
+    }, ms);
+    return () => clearInterval(timer);
+  }, [replayState.active, replayPlaying, replaySpeed]);
+
+  const toggleReplayMode = () => {
+    const api = chartApiRef.current;
+    if (!api) return;
+    if (replayState.active) {
+      setReplayPlaying(false);
+      api.exitReplay();
+      setReplayState(api.getReplayState());
+    } else {
+      api.enterReplay();
+      setReplayPlaying(false);
+      setReplayState(api.getReplayState());
+    }
+  };
+
+  const handleSeekReplay = (idx: number) => {
+    const api = chartApiRef.current;
+    if (!api) return;
+    api.seekReplay(idx);
+    setReplayState(api.getReplayState());
+  };
+
+  const handleStopReplay = () => {
+    setReplayPlaying(false);
+    const api = chartApiRef.current;
+    if (!api) return;
+    api.exitReplay();
+    setReplayState(api.getReplayState());
+  };
 
   const toggleIndicator = (id: IndicatorId) => {
     setActiveIndicators((prev) => {
@@ -250,10 +380,16 @@ export default function HomePage() {
   const isDemoActive = simLive || dataStatus === 'simulated';
   const isDark = theme === 'dark';
 
+  const anomalyTotal =
+    (telemetry?.integrity.duplicates ?? 0) +
+    (telemetry?.integrity.outOfOrder ?? 0) +
+    (telemetry?.integrity.missingIntervals ?? 0) +
+    (telemetry?.integrity.reconnects ?? 0);
+
   return (
     <div
       className={`flex h-dvh w-screen flex-col overflow-hidden ${
-        isDark ? 'bg-[#090d16] text-slate-100' : 'bg-white text-zinc-900'
+        isDark ? 'bg-[#090d16] text-slate-100' : 'bg-white text-[#111827]'
       }`}
     >
       {/* Top Toolbar */}
@@ -261,23 +397,24 @@ export default function HomePage() {
         className={`flex h-11 shrink-0 items-center justify-between gap-2 border-b px-2.5 sm:px-3 ${
           isDark
             ? 'border-slate-800 bg-[#0c111d]'
-            : 'border-zinc-200 bg-white'
+            : 'border-[#E5E7EB] bg-white'
         }`}
       >
         <div className="flex items-center gap-2 min-w-0">
           {/* Symbol Search */}
           <form onSubmit={handleSymbolSubmit} className="relative shrink-0">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B7280]" />
             <input
               ref={searchRef}
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder={symbol}
               aria-label="Ticker symbol"
+              title="Search ticker symbol (press /)"
               className={`w-24 sm:w-28 rounded border pl-8 pr-2 py-1 text-xs font-medium focus:outline-none ${
                 isDark
-                  ? 'border-slate-800 bg-[#090d16] text-slate-100 placeholder-slate-400 focus:border-slate-600'
-                  : 'border-zinc-200 bg-zinc-50/70 text-zinc-900 placeholder-zinc-500 focus:border-zinc-400 focus:bg-white'
+                  ? 'border-slate-800 bg-[#090d16] text-slate-100 placeholder-slate-400 focus:border-[#7C74E8]'
+                  : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#111827] placeholder-[#6B7280] focus:border-[#635BDB] focus:bg-white'
               }`}
             />
           </form>
@@ -285,21 +422,20 @@ export default function HomePage() {
           {/* Watchlist Quick Select (Desktop) */}
           <div
             className={`hidden lg:flex items-center border-l pl-2 gap-0.5 ${
-              isDark ? 'border-slate-800' : 'border-zinc-200'
+              isDark ? 'border-slate-800' : 'border-[#E5E7EB]'
             }`}
           >
             {QUICK_SYMBOLS.map((s) => (
               <button
                 key={s}
                 onClick={() => setSymbol(s)}
+                title={`Switch symbol to ${s}`}
                 className={`rounded px-2 py-1 text-xs font-medium transition ${
                   symbol === s
-                    ? isDark
-                      ? 'bg-slate-100 text-slate-900'
-                      : 'bg-zinc-900 text-white'
+                    ? 'bg-[#635BDB] text-white'
                     : isDark
                       ? 'text-slate-400 hover:bg-slate-800 hover:text-slate-100'
-                      : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
+                      : 'text-[#6B7280] hover:bg-[#F8FAFC] hover:text-[#111827]'
                 }`}
               >
                 {s}
@@ -310,21 +446,22 @@ export default function HomePage() {
           {/* Timeframes (Desktop / Tablet) */}
           <div
             className={`hidden md:flex items-center border-l pl-2 gap-0.5 shrink-0 ${
-              isDark ? 'border-slate-800' : 'border-zinc-200'
+              isDark ? 'border-slate-800' : 'border-[#E5E7EB]'
             }`}
           >
-            {INTERVALS.map((intv) => (
+            {INTERVALS.map((intv, idx) => (
               <button
                 key={intv}
                 onClick={() => setIntervalValue(intv)}
+                title={`Timeframe ${intv} (shortcut ${idx + 1})`}
                 className={`rounded px-2 py-1 text-[11px] font-mono transition ${
                   interval === intv
                     ? isDark
-                      ? 'bg-slate-800 text-white font-semibold'
-                      : 'bg-zinc-100 text-zinc-900 font-semibold'
+                      ? 'bg-[#7C74E8]/20 text-[#A5B4FC] font-semibold'
+                      : 'bg-[#635BDB]/10 text-[#635BDB] font-semibold'
                     : isDark
                       ? 'text-slate-400 hover:text-slate-100'
-                      : 'text-zinc-500 hover:text-zinc-900'
+                      : 'text-[#6B7280] hover:text-[#111827]'
                 }`}
               >
                 {intv}
@@ -332,10 +469,10 @@ export default function HomePage() {
             ))}
           </div>
 
-          {/* Indicators (desktop inline) */}
+          {/* Indicators (Desktop inline) */}
           <div
             className={`hidden xl:flex items-center border-l pl-2 gap-0.5 ${
-              isDark ? 'border-slate-800' : 'border-zinc-200'
+              isDark ? 'border-slate-800' : 'border-[#E5E7EB]'
             }`}
           >
             {INDICATOR_OPTIONS.map((ind) => {
@@ -344,14 +481,15 @@ export default function HomePage() {
                 <button
                   key={ind.id}
                   onClick={() => toggleIndicator(ind.id)}
+                  title={`Toggle ${ind.label}`}
                   className={`rounded px-2 py-1 text-[11px] font-medium transition ${
                     active
                       ? isDark
                         ? 'bg-slate-800 text-white font-semibold'
-                        : 'bg-zinc-100 text-zinc-900 font-semibold'
+                        : 'bg-[#F8FAFC] text-[#111827] font-semibold border border-[#E5E7EB]'
                       : isDark
                         ? 'text-slate-500 hover:text-slate-200'
-                        : 'text-zinc-400 hover:text-zinc-800'
+                        : 'text-[#6B7280] hover:text-[#111827]'
                   }`}
                 >
                   {ind.label}
@@ -361,23 +499,128 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Right Controls */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Right Controls & Contextual Navigation */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* Lightweight Contextual Nav */}
+          <nav
+            className={`hidden sm:flex items-center gap-0.5 border-r pr-2 mr-0.5 ${
+              isDark ? 'border-slate-800' : 'border-[#E5E7EB]'
+            }`}
+          >
+            <button
+              onClick={() => setOverlayView(null)}
+              title="Main Chart Workspace"
+              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
+                overlayView === null && !replayState.active
+                  ? isDark
+                    ? 'bg-slate-800 text-white'
+                    : 'bg-[#F8FAFC] text-[#111827]'
+                  : isDark
+                    ? 'text-slate-400 hover:text-white'
+                    : 'text-[#6B7280] hover:text-[#111827]'
+              }`}
+            >
+              <Activity className="h-3.5 w-3.5" />
+              Chart
+            </button>
+            <button
+              onClick={toggleReplayMode}
+              title="Event Replay / Time Travel"
+              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
+                replayState.active
+                  ? 'bg-[#635BDB] text-white'
+                  : isDark
+                    ? 'text-slate-400 hover:text-white'
+                    : 'text-[#6B7280] hover:text-[#111827]'
+              }`}
+            >
+              <History className="h-3.5 w-3.5" />
+              Replay
+            </button>
+            <button
+              onClick={() =>
+                setOverlayView((v) => (v === 'integrity' ? null : 'integrity'))
+              }
+              title="Data Integrity Monitor"
+              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
+                overlayView === 'integrity'
+                  ? 'bg-[#635BDB] text-white'
+                  : isDark
+                    ? 'text-slate-400 hover:text-white'
+                    : 'text-[#6B7280] hover:text-[#111827]'
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Integrity
+              {anomalyTotal > 0 && (
+                <span className="rounded-full bg-amber-500/20 px-1 text-[10px] font-mono text-amber-600">
+                  {anomalyTotal}
+                </span>
+              )}
+            </button>
+            <button
+              onClick={() => {
+                setAgentOpen(true);
+                setAgentTab('api');
+                setOverlayView(null);
+              }}
+              title="Open Agent API Tab"
+              className={`hidden 2xl:inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
+                isDark
+                  ? 'text-slate-400 hover:text-white'
+                  : 'text-[#6B7280] hover:text-[#111827]'
+              }`}
+            >
+              API
+            </button>
+            <button
+              onClick={() =>
+                setOverlayView((v) =>
+                  v === 'architecture' ? null : 'architecture'
+                )
+              }
+              title="Portable Architecture Overview"
+              className={`hidden 2xl:inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
+                overlayView === 'architecture'
+                  ? 'bg-[#635BDB] text-white'
+                  : isDark
+                    ? 'text-slate-400 hover:text-white'
+                    : 'text-[#6B7280] hover:text-[#111827]'
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              Arch
+            </button>
+            <a
+              href="/vanilla.html"
+              target="_blank"
+              rel="noreferrer"
+              title="Open Framework-Free Vanilla JS Embed Demo"
+              className={`hidden 2xl:inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
+                isDark
+                  ? 'text-slate-400 hover:text-white'
+                  : 'text-[#6B7280] hover:text-[#111827]'
+              }`}
+            >
+              Demo <ExternalLink className="h-3 w-3" />
+            </a>
+          </nav>
+
           {isDemoActive && (
-            <span className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-mono font-semibold uppercase text-amber-800">
-              Demo Mode
+            <span className="hidden md:inline-flex rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase text-amber-800">
+              Demo
             </span>
           )}
 
           <button
             onClick={() => setSimLive((v) => !v)}
             title="Toggle simulated ticks when markets are closed"
-            className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs transition ${
+            className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs transition ${
               simLive
                 ? 'border-amber-300 bg-amber-50 text-amber-900'
                 : isDark
                   ? 'border-slate-800 bg-[#090d16] text-slate-300 hover:bg-slate-800'
-                  : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
+                  : 'border-[#E5E7EB] bg-white text-[#111827] hover:bg-[#F8FAFC]'
             }`}
           >
             <span
@@ -385,13 +628,14 @@ export default function HomePage() {
                 simLive
                   ? 'bg-amber-500'
                   : sseConnected
-                    ? 'bg-[#089981]'
+                    ? 'bg-[#16A37A]'
                     : 'bg-zinc-400'
               }`}
             />
             {simLive ? 'Demo Sim' : sseConnected ? 'Live' : 'Connecting'}
           </button>
 
+          {/* Light / Dark Mode Toggle (Preserved) */}
           <button
             onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
             title={`Switch to ${isDark ? 'light' : 'dark'} mode`}
@@ -399,7 +643,7 @@ export default function HomePage() {
             className={`inline-flex items-center justify-center rounded border p-1.5 transition ${
               isDark
                 ? 'border-slate-800 bg-[#090d16] text-slate-300 hover:bg-slate-800 hover:text-white'
-                : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900'
+                : 'border-[#E5E7EB] bg-white text-[#6B7280] hover:bg-[#F8FAFC] hover:text-[#111827]'
             }`}
           >
             {isDark ? (
@@ -411,14 +655,13 @@ export default function HomePage() {
 
           <button
             onClick={() => setAgentOpen((v) => !v)}
+            title="Toggle Agent Inspector Panel (shortcut A)"
             className={`inline-flex items-center gap-1 rounded border px-2 sm:px-2.5 py-1 text-xs font-medium transition ${
               agentOpen
-                ? isDark
-                  ? 'border-slate-700 bg-slate-100 text-slate-900'
-                  : 'border-zinc-900 bg-zinc-900 text-white'
+                ? 'border-[#635BDB] bg-[#635BDB] text-white'
                 : isDark
                   ? 'border-slate-800 bg-[#090d16] text-slate-300 hover:bg-slate-800'
-                  : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
+                  : 'border-[#E5E7EB] bg-white text-[#111827] hover:bg-[#F8FAFC]'
             }`}
           >
             <span className="hidden sm:inline">Agent API</span>
@@ -437,7 +680,7 @@ export default function HomePage() {
         className={`flex md:hidden h-8 shrink-0 items-center gap-1 border-b px-2.5 overflow-x-auto ${
           isDark
             ? 'border-slate-800 bg-[#0c111d]'
-            : 'border-zinc-200 bg-white'
+            : 'border-[#E5E7EB] bg-white'
         }`}
       >
         {QUICK_SYMBOLS.map((s) => (
@@ -446,12 +689,10 @@ export default function HomePage() {
             onClick={() => setSymbol(s)}
             className={`rounded px-2 py-0.5 text-[11px] font-medium shrink-0 transition ${
               symbol === s
-                ? isDark
-                  ? 'bg-slate-100 text-slate-900'
-                  : 'bg-zinc-900 text-white'
+                ? 'bg-[#635BDB] text-white'
                 : isDark
                   ? 'text-slate-400'
-                  : 'text-zinc-500'
+                  : 'text-[#6B7280]'
             }`}
           >
             {s}
@@ -459,7 +700,7 @@ export default function HomePage() {
         ))}
         <span
           className={`mx-1 h-3.5 w-px shrink-0 ${
-            isDark ? 'bg-slate-800' : 'bg-zinc-200'
+            isDark ? 'bg-slate-800' : 'bg-[#E5E7EB]'
           }`}
         />
         {INTERVALS.map((intv) => (
@@ -469,11 +710,11 @@ export default function HomePage() {
             className={`rounded px-1.5 py-0.5 text-[11px] font-mono shrink-0 transition ${
               interval === intv
                 ? isDark
-                  ? 'bg-slate-800 text-white font-semibold'
-                  : 'bg-zinc-100 text-zinc-900 font-semibold'
+                  ? 'bg-[#7C74E8]/20 text-[#A5B4FC] font-semibold'
+                  : 'bg-[#635BDB]/10 text-[#635BDB] font-semibold'
                 : isDark
                   ? 'text-slate-400'
-                  : 'text-zinc-500'
+                  : 'text-[#6B7280]'
             }`}
           >
             {intv}
@@ -481,69 +722,114 @@ export default function HomePage() {
         ))}
       </div>
 
-      {/* Compact Responsive Indicator Strip for Viewports < xl */}
+      {/* Compact Responsive Indicator + Replay/Integrity Strip for Viewports < xl */}
       <div
-        className={`flex xl:hidden h-8 shrink-0 items-center gap-1 border-b px-2.5 sm:px-3 overflow-x-auto ${
+        className={`flex xl:hidden h-8 shrink-0 items-center justify-between gap-2 border-b px-2.5 sm:px-3 overflow-x-auto ${
           isDark
             ? 'border-slate-800 bg-[#0a0f1a]'
-            : 'border-zinc-200 bg-zinc-50/70'
+            : 'border-[#E5E7EB] bg-[#F8FAFC]'
         }`}
       >
-        {INDICATOR_OPTIONS.map((ind) => {
-          const active = activeIndicators.has(ind.id);
-          return (
-            <button
-              key={ind.id}
-              onClick={() => toggleIndicator(ind.id)}
-              className={`rounded px-2 py-0.5 text-[11px] font-medium shrink-0 transition ${
-                active
-                  ? isDark
-                    ? 'bg-slate-800 text-white font-semibold border border-slate-700'
-                    : 'bg-white text-zinc-900 font-semibold border border-zinc-200'
-                  : isDark
-                    ? 'text-slate-400 hover:text-slate-200'
-                    : 'text-zinc-500 hover:text-zinc-800'
-              }`}
-            >
-              {ind.label}
-            </button>
-          );
-        })}
+        <div className="flex items-center gap-1 shrink-0">
+          {INDICATOR_OPTIONS.map((ind) => {
+            const active = activeIndicators.has(ind.id);
+            return (
+              <button
+                key={ind.id}
+                onClick={() => toggleIndicator(ind.id)}
+                className={`rounded px-2 py-0.5 text-[11px] font-medium shrink-0 transition ${
+                  active
+                    ? isDark
+                      ? 'bg-slate-800 text-white font-semibold border border-slate-700'
+                      : 'bg-white text-[#111827] font-semibold border border-[#E5E7EB]'
+                    : isDark
+                      ? 'text-slate-400 hover:text-slate-200'
+                      : 'text-[#6B7280] hover:text-[#111827]'
+                }`}
+              >
+                {ind.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex sm:hidden items-center gap-1 shrink-0">
+          <button
+            onClick={toggleReplayMode}
+            className={`rounded px-2 py-0.5 text-[11px] font-medium ${
+              replayState.active ? 'bg-[#635BDB] text-white' : 'text-[#6B7280]'
+            }`}
+          >
+            Replay
+          </button>
+          <button
+            onClick={() =>
+              setOverlayView((v) => (v === 'integrity' ? null : 'integrity'))
+            }
+            className={`rounded px-2 py-0.5 text-[11px] font-medium ${
+              overlayView === 'integrity'
+                ? 'bg-[#635BDB] text-white'
+                : 'text-[#6B7280]'
+            }`}
+          >
+            Integrity
+          </button>
+        </div>
       </div>
 
-      {/* Main Workspace (stacks vertically on mobile, side-by-side on md+) */}
+      {/* Main Workspace */}
       <div className="flex flex-1 flex-col md:flex-row min-h-0">
-        <main
-          className={`relative flex-1 min-w-0 min-h-0 ${
-            isDark ? 'bg-[#090d16]' : 'bg-white'
-          }`}
-        >
-          {feedError ? (
-            <div className="flex h-full items-center justify-center text-xs font-mono text-rose-500">
-              {feedError}
-            </div>
-          ) : isLoading ? (
-            <div className="flex h-full items-center justify-center text-xs font-mono text-zinc-400">
-              Loading {symbol}...
-            </div>
-          ) : (
-            <TradingChart
-              symbol={symbol}
-              interval={interval}
-              candles={candles}
-              latestTick={latestTick}
-              activeIndicators={activeIndicators}
-              annotations={annotations}
+        <div className="flex flex-1 flex-col min-w-0 min-h-0">
+          <main
+            className={`relative flex-1 min-w-0 min-h-0 ${
+              isDark ? 'bg-[#090d16]' : 'bg-white'
+            }`}
+          >
+            {feedError ? (
+              <div className="flex h-full items-center justify-center text-xs font-mono text-[#E05260]">
+                {feedError}
+              </div>
+            ) : isLoading ? (
+              <div className="flex h-full items-center justify-center text-xs font-mono text-[#6B7280]">
+                Loading {symbol}...
+              </div>
+            ) : (
+              <TradingChart
+                symbol={symbol}
+                interval={interval}
+                candles={candles}
+                latestTick={latestTick}
+                activeIndicators={activeIndicators}
+                annotations={annotations}
+                theme={theme}
+                onLoadMoreHistory={handleLoadMoreHistory}
+                onChartReady={(api) => {
+                  chartApiRef.current = api;
+                }}
+                onTelemetryUpdate={setTelemetry}
+                externalIntegrityEvent={externalIntegrityEvent}
+              />
+            )}
+          </main>
+
+          {replayState.active && (
+            <ReplayBar
+              replayState={replayState}
+              playing={replayPlaying}
+              speed={replaySpeed}
               theme={theme}
-              onLoadMoreHistory={handleLoadMoreHistory}
+              onTogglePlay={() => setReplayPlaying((p) => !p)}
+              onStop={handleStopReplay}
+              onSeek={handleSeekReplay}
+              onSpeedChange={setReplaySpeed}
             />
           )}
-        </main>
+        </div>
 
         {agentOpen && (
           <div
-            className={`h-[44%] md:h-full w-full md:w-80 shrink-0 border-t md:border-t-0 ${
-              isDark ? 'border-slate-800' : 'border-zinc-200'
+            className={`h-[44%] md:h-full w-full md:w-72 lg:w-80 shrink-0 border-t md:border-t-0 ${
+              isDark ? 'border-slate-800' : 'border-[#E5E7EB]'
             }`}
           >
             <AgentPanel
@@ -551,14 +837,34 @@ export default function HomePage() {
               interval={interval}
               dataStatus={isDemoActive ? 'simulated' : dataStatus}
               analysis={analysis}
+              lastUpdatedAt={telemetry?.lastEventAt ?? null}
               annotations={annotations}
               latestTime={latestTime}
               theme={theme}
+              activeTab={agentTab}
+              onTabChange={setAgentTab}
               onRefreshAnnotations={refreshAnnotations}
             />
           </div>
         )}
       </div>
+
+      {/* Performance Status Bar */}
+      <StatusBar
+        telemetry={telemetry}
+        sseConnected={sseConnected}
+        simLive={simLive}
+        dataStatus={dataStatus}
+        theme={theme}
+      />
+
+      {/* Data Integrity & Architecture Modal */}
+      <WorkspaceOverlay
+        view={overlayView}
+        telemetry={telemetry}
+        theme={theme}
+        onClose={() => setOverlayView(null)}
+      />
     </div>
   );
 }

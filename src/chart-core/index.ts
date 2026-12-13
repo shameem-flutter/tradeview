@@ -9,8 +9,11 @@ import {
   ChartInterval,
   ChartOptions,
   ChartSnapshot,
+  ChartTelemetry,
   ChartTheme,
   ChartTickInput,
+  IntegrityEventKind,
+  ReplayState,
   VisibleLogicalRange,
 } from './types';
 
@@ -40,6 +43,9 @@ export function createChart(
   if (options.showGapMarkers !== undefined) {
     model.setShowGapMarkers(options.showGapMarkers);
   }
+  if (options.showSeparateVolume !== undefined) {
+    model.setShowSeparateVolume(options.showSeparateVolume);
+  }
 
   const canvas = document.createElement('canvas');
   canvas.style.display = 'block';
@@ -58,6 +64,10 @@ export function createChart(
   let destroyed = false;
   let rafId: number | null = null;
   let dirty = false;
+
+  // Real measured Canvas FPS counter
+  let frameTimestamps: number[] = [];
+  let measuredFps = 0;
 
   type DragMode = 'none' | 'pan' | 'price_scale' | 'time_scale' | 'measure';
   let dragMode: DragMode = 'none';
@@ -84,6 +94,11 @@ export function createChart(
       rafId = null;
       if (destroyed || !dirty) return;
       dirty = false;
+      const now =
+        typeof performance !== 'undefined' ? performance.now() : Date.now();
+      frameTimestamps = frameTimestamps.filter((t) => now - t <= 1000);
+      frameTimestamps.push(now);
+      measuredFps = frameTimestamps.length;
       renderer.render(model);
     });
   };
@@ -93,7 +108,8 @@ export function createChart(
       renderer.width || container.clientWidth || 600,
       renderer.height || container.clientHeight || 400,
       model.activeIndicators.has('rsi14'),
-      model.activeIndicators.has('macd')
+      model.activeIndicators.has('macd'),
+      model.showSeparateVolume
     );
 
   const doResize = (w?: number, h?: number) => {
@@ -220,7 +236,6 @@ export function createChart(
       return;
     }
 
-    // Hover crosshair
     const floatIdx = xToFloatIndex(
       x,
       frame.range.from,
@@ -273,7 +288,6 @@ export function createChart(
     const layout = getLayout();
     const pivotRatio = Math.max(0, Math.min(1, x / Math.max(1, layout.plotWidth)));
 
-    // Horizontal trackpad two-finger swipe pans through history
     if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY) && e.deltaX !== 0) {
       model.panByPixels(-e.deltaX, layout.plotWidth);
       notifyRange();
@@ -281,7 +295,6 @@ export function createChart(
       return;
     }
 
-    // Trackpad pinch (ctrlKey=true) or vertical scroll wheel zooms around cursor
     const sensitivity = e.ctrlKey ? 0.015 : 0.0022;
     const clampedDelta = Math.max(-80, Math.min(80, e.deltaY));
     const scaleFactor = Math.exp(clampedDelta * sensitivity);
@@ -291,7 +304,6 @@ export function createChart(
     scheduleRender();
   };
 
-  // Mobile 2-finger pinch-to-zoom support
   const onTouchStart = (e: TouchEvent) => {
     if (e.touches.length === 2) {
       const dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -340,7 +352,6 @@ export function createChart(
   canvas.addEventListener('touchmove', onTouchMove, { passive: false });
   canvas.addEventListener('touchend', onTouchEnd);
 
-  // Keep unused priceToY import check clean if needed
   void priceToY;
 
   return {
@@ -393,6 +404,12 @@ export function createChart(
       scheduleRender();
     },
 
+    setShowSeparateVolume(enabled: boolean) {
+      if (destroyed) return;
+      model.setShowSeparateVolume(enabled);
+      scheduleRender();
+    },
+
     setTheme(theme: Partial<ChartTheme>) {
       if (destroyed) return;
       renderer.setTheme(theme);
@@ -414,6 +431,68 @@ export function createChart(
 
     resize(width?: number, height?: number) {
       doResize(width, height);
+    },
+
+    enterReplay(startIndex?: number) {
+      if (destroyed) return;
+      model.enterReplay(startIndex);
+      notifyRange();
+      scheduleRender();
+    },
+
+    seekReplay(index: number) {
+      if (destroyed) return;
+      model.seekReplay(index);
+      notifyRange();
+      scheduleRender();
+    },
+
+    stepReplay(delta: number): boolean {
+      if (destroyed) return false;
+      const moved = model.stepReplay(delta);
+      if (moved) {
+        notifyRange();
+        scheduleRender();
+      }
+      return moved;
+    },
+
+    exitReplay() {
+      if (destroyed) return;
+      model.exitReplay();
+      notifyRange();
+      scheduleRender();
+    },
+
+    getReplayState(): ReplayState {
+      return model.getReplayState();
+    },
+
+    recordIntegrityEvent(kind: IntegrityEventKind, message: string) {
+      if (destroyed) return;
+      model.recordIntegrityEvent(kind, message);
+    },
+
+    getTelemetry(): ChartTelemetry {
+      const perf =
+        typeof performance !== 'undefined'
+          ? (performance as Performance & {
+              memory?: { usedJSHeapSize?: number };
+            })
+          : undefined;
+      const usedBytes = perf?.memory?.usedJSHeapSize;
+      const memoryMb =
+        typeof usedBytes === 'number' && Number.isFinite(usedBytes)
+          ? Number((usedBytes / (1024 * 1024)).toFixed(1))
+          : null;
+
+      return {
+        fps: measuredFps,
+        eventsPerSec: model.getEventsPerSecond(),
+        lastEventAt: model.getLastEventAt(),
+        memoryMb,
+        integrity: model.getIntegritySummary(),
+      };
     },
 
     subscribeVisibleRange(listener: (range: VisibleLogicalRange) => void) {
@@ -453,4 +532,3 @@ export function createChart(
     },
   };
 }
-

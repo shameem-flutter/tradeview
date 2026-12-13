@@ -245,5 +245,36 @@ describe('Framework-Agnostic createChart() Imperative API & Cleanup', () => {
     chart.destroy();
     expect(container.querySelector('canvas')).toBeNull();
   });
+
+  it('tracks real Data Integrity telemetry and supports Event Replay / Time Travel', () => {
+    const model = new ChartStateModel();
+    const series = makeSeries(30, { gapAt: 10, gapBars: 3 });
+    model.setHistory(series, '1min', { symbol: 'BTC/USD' });
+
+    const last = series[series.length - 1];
+    model.pushTick({ price: last.close, timestamp: last.time - 120 }); // out_of_order
+    model.pushTick({ price: last.close + 1, timestamp: last.time + 10, dayVolume: 500 });
+    model.pushTick({ price: last.close + 1, timestamp: last.time + 10, dayVolume: 500 }); // duplicate
+    model.recordIntegrityEvent('reconnect', 'WS reconnected');
+
+    const integrity = model.getIntegritySummary();
+    expect(integrity.missingIntervals).toBe(1);
+    expect(integrity.outOfOrder).toBe(1);
+    expect(integrity.duplicates).toBe(1);
+    expect(integrity.reconnects).toBe(1);
+    expect(integrity.events.length).toBeGreaterThanOrEqual(4);
+
+    // Event Replay / Time Travel slices history cleanly and restores on exit
+    model.enterReplay(12);
+    expect(model.getReplayState().active).toBe(true);
+    expect(model.totalBars).toBe(13);
+
+    expect(model.stepReplay(1)).toBe(true);
+    expect(model.totalBars).toBe(14);
+
+    model.exitReplay();
+    expect(model.getReplayState().active).toBe(false);
+    expect(model.totalBars).toBe(30);
+  });
 });
 

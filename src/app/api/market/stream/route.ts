@@ -216,7 +216,20 @@ export async function GET(req: NextRequest) {
             },
             interval
           );
-          if (result.ignored || !result.state.candle) return;
+          if (result.ignored || !result.state.candle) {
+            if (result.reason === 'duplicate' || result.reason === 'out_of_order') {
+              send('integrity', {
+                kind: result.reason,
+                symbol,
+                message:
+                  result.reason === 'duplicate'
+                    ? `Server skipped duplicate WS tick (${tick.price})`
+                    : `Server rejected out-of-order WS tick (${tick.timestamp})`,
+                timestamp: new Date().toISOString(),
+              });
+            }
+            return;
+          }
           aggState = result.state;
           send('tick', {
             candle: aggState.candle,
