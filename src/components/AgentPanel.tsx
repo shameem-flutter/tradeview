@@ -367,9 +367,7 @@ export default function AgentPanel({
                 onClick={() => onTabChange(tab.id)}
                 className={`rounded-md py-1 text-[11px] font-medium transition ${
                   active
-                    ? isDark
-                      ? 'bg-slate-100 text-slate-900 shadow-xs'
-                      : 'bg-[#111827] text-white shadow-xs'
+                    ? 'bg-indigo-600 text-white shadow-xs'
                     : isDark
                       ? 'text-slate-400 hover:text-slate-200'
                       : 'text-[#6B7280] hover:text-[#111827]'
@@ -421,11 +419,7 @@ export default function AgentPanel({
                       <button
                         onClick={handleRunAgentAnnotate}
                         disabled={busy}
-                        className={`rounded px-2.5 py-1 text-[11px] font-medium disabled:opacity-40 transition ${
-                          isDark
-                            ? 'bg-slate-100 text-slate-900 hover:bg-white'
-                            : 'bg-[#111827] text-white hover:bg-black'
-                        }`}
+                        className="rounded bg-indigo-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-indigo-700 disabled:opacity-40 transition"
                       >
                         {busy ? 'Marking...' : 'Mark Levels'}
                       </button>
@@ -815,11 +809,7 @@ export default function AgentPanel({
               <button
                 onClick={handleRunAgentAnnotate}
                 disabled={busy || !analysis}
-                className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-40 transition ${
-                  isDark
-                    ? 'bg-slate-100 text-slate-900 hover:bg-white'
-                    : 'bg-[#111827] text-white hover:bg-black'
-                }`}
+                className="flex-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-40 transition"
               >
                 {busy ? 'Marking...' : 'Visualize Levels on Chart'}
               </button>
@@ -930,13 +920,7 @@ export default function AgentPanel({
             <div className={`rounded-xl border p-2.5 space-y-2 ${cardBg}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
-                  <span
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-mono font-semibold ${
-                      isDark
-                        ? 'bg-slate-100 text-slate-900'
-                        : 'bg-[#111827] text-white'
-                    }`}
-                  >
+                  <span className="rounded bg-indigo-600 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-white">
                     GET
                   </span>
                   <span className="text-[11px] font-mono font-medium">
@@ -948,7 +932,7 @@ export default function AgentPanel({
                   target="_blank"
                   rel="noreferrer"
                   className={`inline-flex items-center gap-1 text-[11px] hover:underline ${
-                    isDark ? 'text-slate-300' : 'text-[#111827]'
+                    isDark ? 'text-indigo-400' : 'text-indigo-600'
                   }`}
                 >
                   OpenAPI <ExternalLink className="h-3 w-3" />

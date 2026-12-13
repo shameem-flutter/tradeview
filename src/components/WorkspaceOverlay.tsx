@@ -39,8 +39,8 @@ const KIND_LABELS: Record<
   },
   reconnect: {
     label: 'RECONNECT',
-    lightCls: 'bg-slate-100 text-[#111827] border-slate-300',
-    darkCls: 'bg-slate-800 text-slate-200 border-slate-700',
+    lightCls: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    darkCls: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
   },
 };
 
@@ -62,16 +62,14 @@ export default function WorkspaceOverlay({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
       <div
-        className={`flex max-h-[85vh] w-full max-w-2xl flex-col rounded-lg border shadow-lg ${
-          isDark
+        className={`flex max-h-[85vh] w-full max-w-2xl flex-col rounded-lg border shadow-lg ${isDark
             ? 'border-slate-800 bg-[#0c111d] text-slate-100'
             : 'border-[#E5E7EB] bg-white text-[#111827]'
-        }`}
+          }`}
       >
         <div
-          className={`flex items-center justify-between border-b px-4 py-3 ${
-            isDark ? 'border-slate-800' : 'border-[#E5E7EB]'
-          }`}
+          className={`flex items-center justify-between border-b px-4 py-3 ${isDark ? 'border-slate-800' : 'border-[#E5E7EB]'
+            }`}
         >
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4" />
@@ -84,9 +82,8 @@ export default function WorkspaceOverlay({
           <button
             onClick={onClose}
             aria-label="Close panel"
-            className={`rounded p-1 transition ${
-              isDark ? 'hover:bg-slate-800' : 'hover:bg-[#F8FAFC]'
-            }`}
+            className={`rounded p-1 transition ${isDark ? 'hover:bg-slate-800' : 'hover:bg-[#F8FAFC]'
+              }`}
           >
             <X className="h-4 w-4" />
           </button>
@@ -129,22 +126,20 @@ export default function WorkspaceOverlay({
                 </div>
                 {!integrity || integrity.events.length === 0 ? (
                   <div
-                    className={`rounded-md border border-dashed p-4 text-center text-xs ${
-                      isDark
+                    className={`rounded-md border border-dashed p-4 text-center text-xs ${isDark
                         ? 'border-slate-800 text-slate-400'
                         : 'border-[#E5E7EB] text-[#6B7280]'
-                    }`}
+                      }`}
                   >
                     Stream clean — no duplicate, out-of-order, gap, or reconnect
                     anomalies recorded in this session yet.
                   </div>
                 ) : (
                   <div
-                    className={`divide-y rounded-md border ${
-                      isDark
+                    className={`divide-y rounded-md border ${isDark
                         ? 'divide-slate-800 border-slate-800'
                         : 'divide-[#E5E7EB] border-[#E5E7EB]'
-                    }`}
+                      }`}
                   >
                     {integrity.events.map((evt) => {
                       const badge = KIND_LABELS[evt.kind];
@@ -155,9 +150,8 @@ export default function WorkspaceOverlay({
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <span
-                              className={`rounded border px-1.5 py-0.5 text-[10px] font-mono font-semibold shrink-0 ${
-                                isDark ? badge.darkCls : badge.lightCls
-                              }`}
+                              className={`rounded border px-1.5 py-0.5 text-[10px] font-mono font-semibold shrink-0 ${isDark ? badge.darkCls : badge.lightCls
+                                }`}
                             >
                               {badge.label}
                             </span>

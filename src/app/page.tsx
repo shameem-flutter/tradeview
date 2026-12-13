@@ -441,8 +441,8 @@ export default function HomePage() {
               title="Search ticker symbol (press /)"
               className={`w-22 sm:w-28 rounded border pl-7 sm:pl-8 pr-2 py-1 text-xs font-medium focus:outline-none ${
                 isDark
-                  ? 'border-slate-800 bg-[#090d16] text-slate-100 placeholder-slate-400 focus:border-slate-500'
-                  : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#111827] placeholder-[#6B7280] focus:border-[#111827] focus:bg-white'
+                  ? 'border-slate-800 bg-[#090d16] text-slate-100 placeholder-slate-400 focus:border-indigo-500'
+                  : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#111827] placeholder-[#6B7280] focus:border-indigo-600 focus:bg-white'
               }`}
             />
           </form>
@@ -460,9 +460,7 @@ export default function HomePage() {
                 title={`Switch symbol to ${s}`}
                 className={`whitespace-nowrap shrink-0 rounded px-2 py-1 text-xs font-medium transition ${
                   symbol === s
-                    ? isDark
-                      ? 'bg-slate-100 text-[#090d16]'
-                      : 'bg-[#111827] text-white'
+                    ? 'bg-indigo-600 text-white'
                     : isDark
                       ? 'text-slate-400 hover:bg-slate-800 hover:text-slate-100'
                       : 'text-[#6B7280] hover:bg-[#F8FAFC] hover:text-[#111827]'
@@ -487,8 +485,8 @@ export default function HomePage() {
                 className={`whitespace-nowrap shrink-0 rounded px-2 py-1 text-[11px] font-mono transition ${
                   interval === intv
                     ? isDark
-                      ? 'bg-slate-800 text-white font-semibold'
-                      : 'bg-[#111827]/10 text-[#111827] font-semibold'
+                      ? 'bg-indigo-500/20 text-indigo-300 font-semibold'
+                      : 'bg-indigo-50 text-indigo-700 font-semibold'
                     : isDark
                       ? 'text-slate-400 hover:text-slate-100'
                       : 'text-[#6B7280] hover:text-[#111827]'
@@ -529,9 +527,7 @@ export default function HomePage() {
               title="Event Replay / Time Travel"
               className={`whitespace-nowrap shrink-0 inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
                 replayState.active
-                  ? isDark
-                    ? 'bg-slate-100 text-[#090d16]'
-                    : 'bg-[#111827] text-white'
+                  ? 'bg-indigo-600 text-white'
                   : isDark
                     ? 'text-slate-400 hover:text-white'
                     : 'text-[#6B7280] hover:text-[#111827]'
@@ -547,9 +543,7 @@ export default function HomePage() {
               title="Data Integrity Monitor"
               className={`whitespace-nowrap shrink-0 inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
                 overlayView === 'integrity'
-                  ? isDark
-                    ? 'bg-slate-100 text-[#090d16]'
-                    : 'bg-[#111827] text-white'
+                  ? 'bg-indigo-600 text-white'
                   : isDark
                     ? 'text-slate-400 hover:text-white'
                     : 'text-[#6B7280] hover:text-[#111827]'
@@ -618,9 +612,7 @@ export default function HomePage() {
             title="Toggle Agent Inspector Panel (shortcut A)"
             className={`hidden md:inline-flex whitespace-nowrap shrink-0 items-center gap-1 rounded border px-2.5 py-1 text-xs font-medium transition ${
               agentOpen
-                ? isDark
-                  ? 'border-slate-200 bg-slate-100 text-[#090d16]'
-                  : 'border-[#111827] bg-[#111827] text-white'
+                ? 'border-indigo-600 bg-indigo-600 text-white'
                 : isDark
                   ? 'border-slate-800 bg-[#090d16] text-slate-300 hover:bg-slate-800'
                   : 'border-[#E5E7EB] bg-white text-[#111827] hover:bg-[#F8FAFC]'
@@ -640,9 +632,7 @@ export default function HomePage() {
             title="Toggle Agent Bottom Sheet"
             className={`md:hidden whitespace-nowrap shrink-0 inline-flex items-center gap-1 rounded border px-2 py-1 text-xs font-medium transition ${
               mobileSheetOpen
-                ? isDark
-                  ? 'border-slate-200 bg-slate-100 text-[#090d16]'
-                  : 'border-[#111827] bg-[#111827] text-white'
+                ? 'border-indigo-600 bg-indigo-600 text-white'
                 : isDark
                   ? 'border-slate-800 bg-[#090d16] text-slate-300'
                   : 'border-[#E5E7EB] bg-white text-[#111827]'
@@ -672,9 +662,7 @@ export default function HomePage() {
             onClick={() => setSymbol(s)}
             className={`rounded px-2 py-0.5 text-[11px] font-medium shrink-0 transition ${
               symbol === s
-                ? isDark
-                  ? 'bg-slate-100 text-[#090d16]'
-                  : 'bg-[#111827] text-white'
+                ? 'bg-indigo-600 text-white'
                 : isDark
                   ? 'text-slate-400'
                   : 'text-[#6B7280]'
@@ -695,8 +683,8 @@ export default function HomePage() {
             className={`rounded px-1.5 py-0.5 text-[11px] font-mono shrink-0 transition ${
               interval === intv
                 ? isDark
-                  ? 'bg-slate-800 text-white font-semibold'
-                  : 'bg-[#111827]/10 text-[#111827] font-semibold'
+                  ? 'bg-indigo-500/20 text-indigo-300 font-semibold'
+                  : 'bg-indigo-50 text-indigo-700 font-semibold'
                 : isDark
                   ? 'text-slate-400'
                   : 'text-[#6B7280]'
@@ -733,8 +721,8 @@ export default function HomePage() {
                 className={`whitespace-nowrap shrink-0 rounded px-2 py-0.5 text-[11px] font-medium transition ${
                   active
                     ? isDark
-                      ? 'bg-slate-800 text-white font-semibold border border-slate-700'
-                      : 'bg-white text-[#111827] font-semibold border border-[#111827]/30 shadow-2xs'
+                      ? 'bg-indigo-500/20 text-indigo-300 font-semibold border border-indigo-500/40'
+                      : 'bg-white text-indigo-700 font-semibold border border-indigo-200 shadow-2xs'
                     : isDark
                       ? 'text-slate-400 hover:text-slate-200'
                       : 'text-[#6B7280] hover:text-[#111827]'
@@ -751,11 +739,7 @@ export default function HomePage() {
             <button
               onClick={toggleReplayMode}
               className={`whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-medium ${
-                replayState.active
-                  ? isDark
-                    ? 'bg-slate-100 text-[#090d16]'
-                    : 'bg-[#111827] text-white'
-                  : 'text-[#6B7280]'
+                replayState.active ? 'bg-indigo-600 text-white' : 'text-[#6B7280]'
               }`}
             >
               Replay
@@ -766,9 +750,7 @@ export default function HomePage() {
               }
               className={`whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-medium ${
                 overlayView === 'integrity'
-                  ? isDark
-                    ? 'bg-slate-100 text-[#090d16]'
-                    : 'bg-[#111827] text-white'
+                  ? 'bg-indigo-600 text-white'
                   : 'text-[#6B7280]'
               }`}
             >
@@ -788,7 +770,7 @@ export default function HomePage() {
                 setOverlayView(null);
               }}
               className={`whitespace-nowrap rounded px-2 py-0.5 transition ${
-                isDark ? 'hover:text-white' : 'hover:text-[#111827]'
+                isDark ? 'hover:text-indigo-400' : 'hover:text-indigo-600'
               }`}
             >
               API
@@ -801,12 +783,10 @@ export default function HomePage() {
               }
               className={`whitespace-nowrap inline-flex items-center gap-1 rounded px-2 py-0.5 transition ${
                 overlayView === 'architecture'
-                  ? isDark
-                    ? 'bg-slate-100 text-[#090d16]'
-                    : 'bg-[#111827] text-white'
+                  ? 'bg-indigo-600 text-white'
                   : isDark
-                    ? 'hover:text-white'
-                    : 'hover:text-[#111827]'
+                    ? 'hover:text-indigo-400'
+                    : 'hover:text-indigo-600'
               }`}
             >
               <Layers className="h-3 w-3 shrink-0" />
@@ -817,7 +797,7 @@ export default function HomePage() {
               target="_blank"
               rel="noreferrer"
               className={`whitespace-nowrap inline-flex items-center gap-1 rounded px-2 py-0.5 transition ${
-                isDark ? 'hover:text-white' : 'hover:text-[#111827]'
+                isDark ? 'hover:text-indigo-400' : 'hover:text-indigo-600'
               }`}
             >
               Vanilla Demo <ExternalLink className="h-3 w-3 shrink-0" />
