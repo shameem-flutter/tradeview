@@ -105,7 +105,7 @@ export default function AgentPanel({
       }
 
       for (const body of payloads) {
-        const res = await fetch('/api/ui/annotate', {
+        let res = await fetch('/api/ui/annotate', {
           method: 'POST',
           credentials: 'same-origin',
           headers: {
@@ -114,6 +114,19 @@ export default function AgentPanel({
           },
           body: JSON.stringify(body),
         });
+        if (res.status === 403) {
+          csrfRef.current = null;
+          const freshToken = await ensureCsrfToken();
+          res = await fetch('/api/ui/annotate', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-Token': freshToken,
+            },
+            body: JSON.stringify(body),
+          });
+        }
         if (!res.ok) {
           const errJson = (await res.json().catch(() => ({}))) as {
             error?: string;

@@ -368,6 +368,20 @@ export function getTrustedOrigins(req?: NextRequest | Request): string[] {
     } catch {
       // ignore
     }
+
+    const rawHost =
+      req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ||
+      req.headers.get('host')?.trim();
+    const rawProto =
+      req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ||
+      (req.url.startsWith('https://') ? 'https' : 'http');
+
+    if (rawHost && !/[\s/\\]/.test(rawHost)) {
+      const proxyOrigin = `${rawProto}://${rawHost}`;
+      if (!configured.includes(proxyOrigin)) {
+        configured.push(proxyOrigin);
+      }
+    }
   }
 
   return configured;
