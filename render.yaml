@@ -3,12 +3,10 @@ services:
     name: market-terminal
     runtime: node
     plan: free
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm run start
     healthCheckPath: /api/health
     envVars:
-      - key: NODE_ENV
-        value: production
       - key: TWELVEDATA_API_KEY
         sync: false
       - key: AGENT_API_KEY
