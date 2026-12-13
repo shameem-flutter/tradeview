@@ -19,7 +19,10 @@ import {
   IntegrityEventKind,
   ReplayState,
 } from '@/chart-core';
-import AgentPanel, { AgentPanelTab } from '@/components/AgentPanel';
+import AgentPanel, {
+  AgentPanelTab,
+  WindowReturnMetric,
+} from '@/components/AgentPanel';
 import ReplayBar from '@/components/ReplayBar';
 import StatusBar from '@/components/StatusBar';
 import TradingChart from '@/components/TradingChart';
@@ -376,6 +379,30 @@ export default function HomePage() {
     effectiveCandles.length > 0
       ? effectiveCandles[effectiveCandles.length - 1].time
       : null;
+
+  const windowReturns: WindowReturnMetric[] = useMemo(() => {
+    if (effectiveCandles.length < 2) {
+      return [
+        { label: '5b', pct: null },
+        { label: '15b', pct: null },
+        { label: '60b', pct: null },
+        { label: 'All', pct: null },
+      ];
+    }
+    const lastClose = effectiveCandles[effectiveCandles.length - 1].close;
+    const calcBack = (barsBack: number): number | null => {
+      const idx = Math.max(0, effectiveCandles.length - 1 - barsBack);
+      const base = effectiveCandles[idx]?.open;
+      if (!base || base <= 0) return null;
+      return ((lastClose - base) / base) * 100;
+    };
+    return [
+      { label: '5b', pct: calcBack(5) },
+      { label: '15b', pct: calcBack(15) },
+      { label: '60b', pct: calcBack(60) },
+      { label: 'All', pct: calcBack(effectiveCandles.length - 1) },
+    ];
+  }, [effectiveCandles]);
 
   const isDemoActive = simLive || dataStatus === 'simulated';
   const isDark = theme === 'dark';
@@ -837,6 +864,7 @@ export default function HomePage() {
               interval={interval}
               dataStatus={isDemoActive ? 'simulated' : dataStatus}
               analysis={analysis}
+              windowReturns={windowReturns}
               lastUpdatedAt={telemetry?.lastEventAt ?? null}
               annotations={annotations}
               latestTime={latestTime}

@@ -592,8 +592,8 @@ export class ChartStateModel {
       y,
       hoverIndex:
         hoverIndex !== null &&
-        hoverIndex >= 0 &&
-        hoverIndex < this.#candles.length
+          hoverIndex >= 0 &&
+          hoverIndex < this.#candles.length
           ? hoverIndex
           : null,
     };
@@ -691,31 +691,31 @@ export class ChartStateModel {
 
     const volumeProfile = this.#showVolumeProfile
       ? computeVolumeProfile(
-          this.#candles,
-          range.startIdx,
-          range.endIdx,
-          bounds,
-          22
-        )
+        this.#candles,
+        range.startIdx,
+        range.endIdx,
+        bounds,
+        22
+      )
       : { bins: [], vpocPrice: null, maxBinVolume: 0 };
 
     const gaps = this.#showGapMarkers
       ? detectMissingIntervals(
-          this.#candles,
-          range.startIdx,
-          range.endIdx,
-          this.#interval
-        )
+        this.#candles,
+        range.startIdx,
+        range.endIdx,
+        this.#interval
+      )
       : [];
 
     const measure = this.#measureDrag
       ? computeRangeMeasurement(
-          this.#candles,
-          this.#measureDrag.startIndex,
-          this.#measureDrag.endIndex,
-          this.#measureDrag.startPrice,
-          this.#measureDrag.endPrice
-        )
+        this.#candles,
+        this.#measureDrag.startIndex,
+        this.#measureDrag.endIndex,
+        this.#measureDrag.startPrice,
+        this.#measureDrag.endPrice
+      )
       : null;
 
     return {
@@ -736,7 +736,7 @@ export class ChartStateModel {
         : null;
     const hovered =
       this.#crosshair.hoverIndex !== null &&
-      this.#candles[this.#crosshair.hoverIndex]
+        this.#candles[this.#crosshair.hoverIndex]
         ? { ...this.#candles[this.#crosshair.hoverIndex] }
         : null;
 
