@@ -162,7 +162,7 @@ export default function AgentPanel({
 
   return (
     <aside
-      className={`flex h-full w-full flex-col border-l ${
+      className={`flex h-full w-full flex-col md:border-l ${
         isDark
           ? 'border-slate-800 bg-[#0c111d] text-slate-100'
           : 'border-zinc-200 bg-white text-zinc-900'

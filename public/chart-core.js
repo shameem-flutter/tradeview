@@ -234,20 +234,20 @@ var b = {
 	measureBorder: "#38bdf8"
 };
 function S(e, t, n, r) {
-	let i = Math.max(40, e - 72), a = Math.max(80, t - 26), o = +!!n + +!!r, s = Math.floor(a * (o === 2 ? .18 : o === 1 ? .22 : 0)), c = Math.max(40, a - s * o), l = c, u = n ? l : 0, d = n ? s : 0;
-	return n && (l += s), {
+	let i = e < 480 ? 58 : 72, a = Math.max(40, e - i), o = Math.max(80, t - 26), s = +!!n + +!!r, c = Math.floor(o * (s === 2 ? .18 : s === 1 ? .22 : 0)), l = Math.max(40, o - c * s), u = l, d = n ? u : 0, f = n ? c : 0;
+	return n && (u += c), {
 		width: e,
 		height: t,
 		plotLeft: 0,
-		plotWidth: i,
-		priceAxisWidth: 72,
+		plotWidth: a,
+		priceAxisWidth: i,
 		timeAxisHeight: 26,
 		mainTop: 0,
-		mainHeight: c,
-		rsiTop: u,
-		rsiHeight: d,
-		macdTop: r ? l : 0,
-		macdHeight: r ? s : 0
+		mainHeight: l,
+		rsiTop: d,
+		rsiHeight: f,
+		macdTop: r ? u : 0,
+		macdHeight: r ? c : 0
 	};
 }
 function C(e, t) {

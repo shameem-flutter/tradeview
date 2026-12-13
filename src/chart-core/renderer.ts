@@ -70,7 +70,7 @@ export function computeChartLayout(
   hasRsi: boolean,
   hasMacd: boolean
 ): ChartLayout {
-  const priceAxisWidth = 72;
+  const priceAxisWidth = width < 480 ? 58 : 72;
   const timeAxisHeight = 26;
   const plotLeft = 0;
   const plotWidth = Math.max(40, width - priceAxisWidth);

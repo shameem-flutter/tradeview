@@ -252,13 +252,13 @@ export default function HomePage() {
 
   return (
     <div
-      className={`flex h-screen w-screen flex-col overflow-hidden ${
+      className={`flex h-dvh w-screen flex-col overflow-hidden ${
         isDark ? 'bg-[#090d16] text-slate-100' : 'bg-white text-zinc-900'
       }`}
     >
       {/* Top Toolbar */}
       <header
-        className={`flex h-11 shrink-0 items-center justify-between gap-2 border-b px-3 ${
+        className={`flex h-11 shrink-0 items-center justify-between gap-2 border-b px-2.5 sm:px-3 ${
           isDark
             ? 'border-slate-800 bg-[#0c111d]'
             : 'border-zinc-200 bg-white'
@@ -274,7 +274,7 @@ export default function HomePage() {
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder={symbol}
               aria-label="Ticker symbol"
-              className={`w-28 rounded border pl-8 pr-2 py-1 text-xs font-medium focus:outline-none ${
+              className={`w-24 sm:w-28 rounded border pl-8 pr-2 py-1 text-xs font-medium focus:outline-none ${
                 isDark
                   ? 'border-slate-800 bg-[#090d16] text-slate-100 placeholder-slate-400 focus:border-slate-600'
                   : 'border-zinc-200 bg-zinc-50/70 text-zinc-900 placeholder-zinc-500 focus:border-zinc-400 focus:bg-white'
@@ -282,7 +282,7 @@ export default function HomePage() {
             />
           </form>
 
-          {/* Watchlist Quick Select */}
+          {/* Watchlist Quick Select (Desktop) */}
           <div
             className={`hidden lg:flex items-center border-l pl-2 gap-0.5 ${
               isDark ? 'border-slate-800' : 'border-zinc-200'
@@ -307,9 +307,9 @@ export default function HomePage() {
             ))}
           </div>
 
-          {/* Timeframes */}
+          {/* Timeframes (Desktop / Tablet) */}
           <div
-            className={`flex items-center border-l pl-2 gap-0.5 shrink-0 ${
+            className={`hidden md:flex items-center border-l pl-2 gap-0.5 shrink-0 ${
               isDark ? 'border-slate-800' : 'border-zinc-200'
             }`}
           >
@@ -411,7 +411,7 @@ export default function HomePage() {
 
           <button
             onClick={() => setAgentOpen((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium transition ${
+            className={`inline-flex items-center gap-1 rounded border px-2 sm:px-2.5 py-1 text-xs font-medium transition ${
               agentOpen
                 ? isDark
                   ? 'border-slate-700 bg-slate-100 text-slate-900'
@@ -421,7 +421,8 @@ export default function HomePage() {
                   : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
             }`}
           >
-            Agent API
+            <span className="hidden sm:inline">Agent API</span>
+            <span className="sm:hidden">Agent</span>
             {agentOpen ? (
               <PanelRightClose className="h-3.5 w-3.5" />
             ) : (
@@ -431,9 +432,58 @@ export default function HomePage() {
         </div>
       </header>
 
+      {/* Mobile Watchlist & Timeframe Strip (< md) */}
+      <div
+        className={`flex md:hidden h-8 shrink-0 items-center gap-1 border-b px-2.5 overflow-x-auto ${
+          isDark
+            ? 'border-slate-800 bg-[#0c111d]'
+            : 'border-zinc-200 bg-white'
+        }`}
+      >
+        {QUICK_SYMBOLS.map((s) => (
+          <button
+            key={s}
+            onClick={() => setSymbol(s)}
+            className={`rounded px-2 py-0.5 text-[11px] font-medium shrink-0 transition ${
+              symbol === s
+                ? isDark
+                  ? 'bg-slate-100 text-slate-900'
+                  : 'bg-zinc-900 text-white'
+                : isDark
+                  ? 'text-slate-400'
+                  : 'text-zinc-500'
+            }`}
+          >
+            {s}
+          </button>
+        ))}
+        <span
+          className={`mx-1 h-3.5 w-px shrink-0 ${
+            isDark ? 'bg-slate-800' : 'bg-zinc-200'
+          }`}
+        />
+        {INTERVALS.map((intv) => (
+          <button
+            key={intv}
+            onClick={() => setIntervalValue(intv)}
+            className={`rounded px-1.5 py-0.5 text-[11px] font-mono shrink-0 transition ${
+              interval === intv
+                ? isDark
+                  ? 'bg-slate-800 text-white font-semibold'
+                  : 'bg-zinc-100 text-zinc-900 font-semibold'
+                : isDark
+                  ? 'text-slate-400'
+                  : 'text-zinc-500'
+            }`}
+          >
+            {intv}
+          </button>
+        ))}
+      </div>
+
       {/* Compact Responsive Indicator Strip for Viewports < xl */}
       <div
-        className={`flex xl:hidden h-8 shrink-0 items-center gap-1 border-b px-3 overflow-x-auto ${
+        className={`flex xl:hidden h-8 shrink-0 items-center gap-1 border-b px-2.5 sm:px-3 overflow-x-auto ${
           isDark
             ? 'border-slate-800 bg-[#0a0f1a]'
             : 'border-zinc-200 bg-zinc-50/70'
@@ -461,10 +511,10 @@ export default function HomePage() {
         })}
       </div>
 
-      {/* Main Workspace */}
-      <div className="flex flex-1 min-h-0">
+      {/* Main Workspace (stacks vertically on mobile, side-by-side on md+) */}
+      <div className="flex flex-1 flex-col md:flex-row min-h-0">
         <main
-          className={`relative flex-1 min-w-0 ${
+          className={`relative flex-1 min-w-0 min-h-0 ${
             isDark ? 'bg-[#090d16]' : 'bg-white'
           }`}
         >
@@ -491,7 +541,11 @@ export default function HomePage() {
         </main>
 
         {agentOpen && (
-          <div className="w-80 shrink-0 h-full">
+          <div
+            className={`h-[44%] md:h-full w-full md:w-80 shrink-0 border-t md:border-t-0 ${
+              isDark ? 'border-slate-800' : 'border-zinc-200'
+            }`}
+          >
             <AgentPanel
               symbol={symbol}
               interval={interval}

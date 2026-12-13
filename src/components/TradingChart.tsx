@@ -153,7 +153,7 @@ export default function TradingChart({
       <div ref={containerRef} className="w-full h-full" />
 
       {/* Minimal Floating Controls */}
-      <div className="absolute bottom-8 right-20 z-10 flex items-center gap-1">
+      <div className="absolute bottom-8 right-16 sm:right-20 z-10 flex items-center gap-1">
         <button
           onClick={() => setShowVolumeProfile((v) => !v)}
           title="Toggle Visible-Range Volume Profile & VPOC"
